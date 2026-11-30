@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Cyklus</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cyklus">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg:#F7F5F0; --bg-alt:#FFFFFF; --ink:#30302E; --muted:#87837A; --line:#E8E4DA;
+    --rose:#C8475D; --rose-hover:#B03A4F; --rose-soft:#F6DDE1;
+    --fert:#3F8F8A; --fert-soft:#DCEDEA;
+    --lut:#B58A3E; --lut-soft:#F2E8D4;
+    --shadow:0 1px 2px rgba(48,48,46,.06), 0 4px 14px rgba(48,48,46,.06);
+    --sheet-shadow:0 -8px 30px rgba(48,48,46,.18);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#262624; --bg-alt:#30302E; --ink:#F5F4ED; --muted:#A19C8F; --line:#42413D;
+      --rose:#E8798B; --rose-hover:#F094A3; --rose-soft:#4A2C32;
+      --fert:#6FBDB6; --fert-soft:#24403D;
+      --lut:#D9B26B; --lut-soft:#463B26;
+      --shadow:0 1px 2px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.28);
+      --sheet-shadow:0 -8px 30px rgba(0,0,0,.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#262624; --bg-alt:#30302E; --ink:#F5F4ED; --muted:#A19C8F; --line:#42413D;
+    --rose:#E8798B; --rose-hover:#F094A3; --rose-soft:#4A2C32;
+    --fert:#6FBDB6; --fert-soft:#24403D;
+    --lut:#D9B26B; --lut-soft:#463B26;
+    --shadow:0 1px 2px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.28);
+    --sheet-shadow:0 -8px 30px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+  /* blødningsstyrke 1–4 */
+  :root{
+    --f1:color-mix(in srgb, var(--rose) 28%, var(--bg-alt));
+    --f2:color-mix(in srgb, var(--rose) 55%, var(--bg-alt));
+    --f3:color-mix(in srgb, var(--rose) 80%, var(--bg-alt));
+    --f4:var(--rose);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:16px;}
+  html,body{overscroll-behavior-y:none;}
+  body{min-height:100dvh;}
+  button{font:inherit;color:inherit;cursor:pointer;}
+  input,select,textarea{font:inherit;color:var(--ink);}
+  .hidden{display:none !important;}
+  .serif{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:-.01em;}
+
+  /* ---------- Topbar ---------- */
+  .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb, var(--bg) 92%, transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);padding:calc(env(safe-area-inset-top) + .45rem) 0 .5rem;border-bottom:1px solid var(--line);}
+  .top-row{display:flex;align-items:center;gap:.5rem;padding:0 1rem;max-width:720px;margin:0 auto;}
+  .top h1{font-family:'Source Serif 4',Georgia,serif;font-weight:600;font-size:1.35rem;margin:0;flex:1;letter-spacing:-.01em;}
+  .icon-btn{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--bg-alt);display:grid;place-items:center;flex:none;}
+  .icon-btn:active{transform:scale(.96);}
+  .icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .icon-btn.primary{background:var(--rose);border-color:var(--rose);color:#fff;}
+
+  main{padding:.6rem 1rem calc(96px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;}
+  .view{display:none;}
+  .view.on{display:block;}
+
+  .card{background:var(--bg-alt);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:1rem;margin-top:.8rem;}
+  .card h2{font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 .7rem;display:flex;align-items:center;gap:.5rem;}
+  .card h2 .r{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;}
+  .muted{color:var(--muted);}
+  .small{font-size:.82rem;}
+
+  /* ---------- Cyklus-ring ---------- */
+  .ring-wrap{position:relative;width:min(300px, 78vw);margin:.4rem auto 0;aspect-ratio:1;}
+  .ring-wrap svg{width:100%;height:100%;display:block;overflow:visible;}
+  .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:0 18%;}
+  .phase{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.22rem .6rem;border-radius:999px;background:var(--line);color:var(--muted);}
+  .phase.menstruation{background:var(--rose-soft);color:var(--rose);}
+  .phase.fertile,.phase.ovulation{background:var(--fert-soft);color:var(--fert);}
+  .phase.luteal{background:var(--lut-soft);color:var(--lut);}
+  .phase.late{background:var(--rose);color:#fff;}
+  .cday{font-family:'Source Serif 4',Georgia,serif;font-weight:600;font-size:3rem;line-height:1;margin:.45rem 0 .2rem;letter-spacing:-.02em;}
+  .cday-sub{font-size:.85rem;color:var(--muted);line-height:1.3;}
+
+  .next-banner{text-align:center;margin:.6rem 0 0;}
+  .next-banner .big{font-family:'Source Serif 4',Georgia,serif;font-weight:600;font-size:1.3rem;}
+  .next-banner .big em{font-style:normal;color:var(--rose);}
+
+  .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.9rem;}
+  .stat{background:var(--bg-alt);border:1px solid var(--line);border-radius:14px;padding:.65rem .6rem;box-shadow:var(--shadow);min-width:0;}
+  .stat .k{font-size:.7rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:.3rem;white-space:nowrap;}
+  .stat .v{font-weight:700;font-size:1.02rem;margin-top:.2rem;font-variant-numeric:tabular-nums;}
+  .stat .s{font-size:.74rem;color:var(--muted);margin-top:.05rem;}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block;}
+  .dot.rose{background:var(--rose);} .dot.fert{background:var(--fert);} .dot.lut{background:var(--lut);}
+  .dot.pred{background:transparent;border:2px dashed var(--rose);width:11px;height:11px;}
+  .dot.ov{background:var(--bg-alt);border:2.5px solid var(--fert);width:11px;height:11px;}
+
+  /* ---------- Blødning-knapper ---------- */
+  .flows{display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;}
+  .flow-btn{border:1.5px solid var(--line);background:var(--bg-alt);border-radius:14px;padding:.55rem .1rem .45rem;display:flex;flex-direction:column;align-items:center;gap:.25rem;font-size:.72rem;font-weight:600;color:var(--muted);transition:all .15s;}
+  .flow-btn svg{width:26px;height:26px;}
+  .flow-btn.on{border-color:var(--rose);background:var(--rose-soft);color:var(--rose);}
+  .flow-btn:active{transform:scale(.96);}
+  .today-extra{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem;align-items:center;}
+  .tag{font-size:.78rem;background:var(--line);color:var(--ink);border-radius:999px;padding:.18rem .55rem;}
+
+  /* ---------- Uge-strip ---------- */
+  .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem;}
+  .strip .d{display:flex;flex-direction:column;align-items:center;gap:.25rem;font-size:.7rem;color:var(--muted);font-weight:600;}
+  .strip .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:.9rem;font-weight:600;color:var(--ink);border:2px solid transparent;}
+
+  /* ---------- Kalender ---------- */
+  .cal-head{display:flex;align-items:center;gap:.5rem;margin:.4rem 0 .6rem;}
+  .cal-head h2{flex:1;margin:0;font-size:1.3rem;text-transform:capitalize;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .cal-grid .wd{text-align:center;font-size:.7rem;font-weight:600;color:var(--muted);text-transform:uppercase;padding:.2rem 0 .35rem;}
+  .c{position:relative;aspect-ratio:1;border:none;background:none;padding:0;display:grid;place-items:center;border-radius:50%;}
+  .c .n{width:86%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:.92rem;font-weight:500;border:2px solid transparent;font-variant-numeric:tabular-nums;}
+  .c.out .n{color:color-mix(in srgb, var(--muted) 55%, transparent);}
+  .c.future .n{color:var(--muted);}
+  .c.today .n{font-weight:800;color:var(--ink);box-shadow:0 0 0 2px var(--ink);}
+  .n.fert{background:var(--fert-soft);color:var(--fert);}
+  .n.ov{border-color:var(--fert);color:var(--fert);font-weight:700;background:var(--fert-soft);}
+  .n.pred{border:2px dashed var(--rose);color:var(--rose);background:transparent;}
+  .n.f1{background:var(--f1);} .n.f2{background:var(--f2);color:#fff;} .n.f3{background:var(--f3);color:#fff;} .n.f4{background:var(--f4);color:#fff;font-weight:700;}
+  .c .mk{position:absolute;bottom:2%;width:5px;height:5px;border-radius:50%;background:var(--ink);opacity:.55;}
+  .legend{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin-top:.9rem;font-size:.8rem;color:var(--muted);}
+  .legend span{display:flex;align-items:center;gap:.35rem;}
+  .month-sum{margin-top:.8rem;font-size:.88rem;line-height:1.5;}
+
+  /* ---------- Historik ---------- */
+  .stats2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;}
+  .cycles{display:flex;flex-direction:column;gap:.55rem;}
+  .cyc{display:grid;grid-template-columns:4.6rem 1fr 2.8rem;align-items:center;gap:.5rem;font-size:.82rem;}
+  .cyc .lbl{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .cyc .bar{height:14px;border-radius:99px;background:var(--line);position:relative;overflow:hidden;}
+  .cyc .bar i{position:absolute;top:0;bottom:0;left:0;background:var(--rose);border-radius:99px;}
+  .cyc .bar b{position:absolute;top:3px;bottom:3px;width:3px;border-radius:2px;background:var(--fert);opacity:.8;}
+  .cyc .bar.cur{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px);}
+  .cyc .len{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;}
+  .avg-line{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dashed var(--muted);opacity:.6;}
+  .sym-row{display:grid;grid-template-columns:8rem 1fr 2rem;gap:.5rem;align-items:center;font-size:.85rem;margin-bottom:.4rem;}
+  .sym-row .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;}
+  .sym-row .bar i{display:block;height:100%;background:var(--lut);border-radius:99px;}
+  .sym-row .n{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;}
+
+  /* ---------- Tom tilstand ---------- */
+  .empty{text-align:center;padding:2rem 1rem 1rem;}
+  .empty .big{font-size:3rem;}
+  .empty h2{font-family:'Source Serif 4',Georgia,serif;font-size:1.4rem;margin:.4rem 0;}
+  .empty p{color:var(--muted);line-height:1.5;margin:.3rem 0 1.2rem;}
+
+  /* ---------- Bundmenu ---------- */
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb, var(--bg) 94%, transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-top:1px solid var(--line);padding:.35rem .5rem calc(.35rem + env(safe-area-inset-bottom));display:flex;justify-content:center;}
+  .tabs-inner{display:flex;max-width:480px;width:100%;}
+  .tab{flex:1;border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:.15rem;font-size:.7rem;font-weight:600;color:var(--muted);padding:.35rem 0;border-radius:12px;}
+  .tab svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .tab.on{color:var(--rose);}
+
+  /* ---------- Sheet ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;opacity:0;pointer-events:none;transition:opacity .22s;}
+  .scrim.show{opacity:1;pointer-events:auto;}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:var(--sheet-shadow);max-height:90dvh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .26s cubic-bezier(.2,.8,.2,1);max-width:720px;margin:0 auto;}
+  .sheet:not(.show){visibility:hidden;transition:transform .26s cubic-bezier(.2,.8,.2,1), visibility 0s .26s;}
+  .sheet.show{transform:none;}
+  .sheet-grip{width:40px;height:5px;border-radius:9px;background:var(--line);margin:.55rem auto .2rem;flex:none;}
+  .sheet-head{display:flex;align-items:center;gap:.5rem;padding:.3rem 1.1rem .6rem;flex:none;}
+  .sheet-head h3{font-family:'Source Serif 4',Georgia,serif;font-size:1.3rem;margin:0;flex:1;}
+  .sheet-body{overflow-y:auto;padding:0 1.1rem calc(1.2rem + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;}
+  .field-label{font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:1.1rem 0 .5rem;display:block;}
+  .field-label:first-child{margin-top:.2rem;}
+  .seg{display:flex;background:var(--bg-alt);border:1px solid var(--line);border-radius:12px;padding:3px;}
+  .seg button{flex:1;border:none;background:none;height:38px;border-radius:9px;font-weight:500;font-size:.88rem;}
+  .seg button.on{background:var(--ink);color:var(--bg);}
+  .chips{display:flex;flex-wrap:wrap;gap:.4rem;}
+  .chip{border:1px solid var(--line);background:var(--bg-alt);border-radius:999px;padding:.38rem .75rem;font-size:.86rem;font-weight:500;}
+  .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+  .input{width:100%;height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg-alt);padding:0 .85rem;font-size:1rem;}
+  textarea.input{height:84px;padding:.6rem .85rem;resize:vertical;}
+  .input:focus{outline:none;border-color:var(--rose);}
+  .btns{display:flex;gap:.6rem;margin-top:1.3rem;}
+  .btn{flex:1;height:50px;border-radius:14px;border:none;background:var(--rose);color:#fff;font-weight:600;font-size:1rem;}
+  .btn:active{background:var(--rose-hover);}
+  .btn.secondary{background:var(--bg-alt);color:var(--ink);border:1.5px solid var(--line);}
+  .btn.danger{background:transparent;color:var(--rose);border:1.5px solid color-mix(in srgb, var(--rose) 40%, transparent);flex:none;padding:0 1.1rem;}
+  .stepper{display:flex;align-items:center;gap:.6rem;justify-content:space-between;background:var(--bg-alt);border:1px solid var(--line);border-radius:12px;padding:.4rem .5rem .4rem .9rem;margin-bottom:.5rem;}
+  .stepper .t{flex:1;font-size:.92rem;}
+  .stepper .t small{display:block;color:var(--muted);font-size:.76rem;}
+  .stepper button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:1.2rem;font-weight:600;}
+  .stepper output{min-width:3.4rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
+  .note{font-size:.8rem;color:var(--muted);line-height:1.45;margin-top:1rem;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;}
+
+  /* ---------- Toast ---------- */
+  .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:80;background:var(--ink);color:var(--bg);border-radius:14px;padding:.7rem 1rem;font-size:.92rem;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:all .22s ease;max-width:calc(100vw - 2rem);width:max-content;}
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  /* ---------- Login ---------- */
+  .auth{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:1.5rem;}
+  .auth-card{width:100%;max-width:380px;background:var(--bg-alt);border:1px solid var(--line);border-radius:22px;padding:1.6rem 1.4rem;box-shadow:var(--shadow);}
+  .auth-card h1{font-family:'Source Serif 4',Georgia,serif;font-size:1.8rem;margin:.3rem 0 .2rem;text-align:center;}
+  .auth-card p{text-align:center;color:var(--muted);margin:0 0 1.2rem;font-size:.92rem;}
+  .auth-card .input{margin-bottom:.6rem;}
+  .auth-logo{width:64px;height:64px;margin:0 auto;display:block;}
+  .auth-err{min-height:1.3rem;font-size:.86rem;color:var(--rose);text-align:center;margin-top:.7rem;line-height:1.4;}
+  .auth-err.ok{color:var(--fert);}
+  .link-btn{border:none;background:none;color:var(--rose);font-weight:600;font-size:.88rem;padding:.4rem .2rem;}
+  .auth-links{display:flex;justify-content:space-between;margin-top:.4rem;}
+</style>
+</head>
+<body>
+
+<!-- ============ Login ============ -->
+<div class="auth hidden" id="auth">
+  <div class="auth-card" id="loginCard">
+    <svg class="auth-logo" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/><path d="M32 6 A26 26 0 0 1 56.7 24" fill="none" stroke="var(--rose)" stroke-width="7" stroke-linecap="round"/><path d="M32 22c-4 5-7 9-7 13a7 7 0 0 0 14 0c0-4-3-8-7-13z" fill="var(--rose)"/></svg>
+    <h1>Cyklus</h1>
+    <p>Din private menstruationskalender. Log ind med samme konto som budget og indkøb.</p>
+    <input class="input" id="authEmail" type="email" placeholder="E-mail" autocomplete="username">
+    <input class="input" id="authPassword" type="password" placeholder="Adgangskode" autocomplete="current-password">
+    <button class="btn" id="authLoginBtn" type="button" style="width:100%">Log ind</button>
+    <div class="auth-links"><button class="link-btn" id="authForgotBtn" type="button">Glemt adgangskode?</button><button class="link-btn" id="authSignupBtn" type="button">Opret konto</button></div>
+    <div class="auth-err" id="authError"></div>
+  </div>
+  <div class="auth-card hidden" id="recoveryCard">
+    <h1>Ny adgangskode</h1>
+    <p>Vælg en ny adgangskode til din konto.</p>
+    <input class="input" id="newPassword" type="password" placeholder="Ny adgangskode" autocomplete="new-password">
+    <input class="input" id="newPassword2" type="password" placeholder="Gentag adgangskode" autocomplete="new-password">
+    <button class="btn" id="recoverySaveBtn" type="button" style="width:100%">Gem</button>
+    <div class="auth-err" id="recoveryError"></div>
+  </div>
+</div>
+
+<!-- ============ App ============ -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="top-row">
+      <h1 id="topTitle">Cyklus</h1>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Indstillinger"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button class="icon-btn primary" id="addBtn" type="button" aria-label="Registrér i dag"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="view on" id="view-home"></section>
+    <section class="view" id="view-cal"></section>
+    <section class="view" id="view-hist"></section>
+  </main>
+
+  <nav class="tabs"><div class="tabs-inner">
+    <button class="tab on" data-tab="home" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 8.5 6"/></svg>Overblik</button>
+    <button class="tab" data-tab="cal" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Kalender</button>
+    <button class="tab" data-tab="hist" type="button"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Historik</button>
+  </div></nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="sheet-grip"></div>
+  <div class="sheet-head"><h3 id="sheetTitle"></h3><button class="icon-btn" id="sheetClose" type="button" aria-label="Luk"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const SUPABASE_URL = 'https://vydqkefzithnugprzreo.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ubP8EKZk5cqaVYPHC4970Q_oTpKVAor';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} },
+  del(k){ try{ localStorage.removeItem(k); }catch{} }
+};
+let sb = null;
+
+/* =========================================================
+   Konstanter
+   ========================================================= */
+const FLOWS = [
+  { v:0, label:'Ingen' }, { v:1, label:'Plet' }, { v:2, label:'Let' }, { v:3, label:'Middel' }, { v:4, label:'Kraftig' }
+];
+const FLOW_NAMES = ['Ingen blødning','Pletblødning','Let blødning','Middel blødning','Kraftig blødning'];
+const PAIN = ['Ingen','Let','Middel','Stærk'];
+const MOODS = [['glad','😊 Glad'],['rolig','😌 Rolig'],['neutral','😐 Neutral'],['ked','😢 Ked af det'],['irritabel','😠 Irritabel'],['angst','😰 Urolig'],['træt','😴 Træt']];
+const SYMPTOMS = ['Kramper','Hovedpine','Ømme bryster','Oppustethed','Rygsmerter','Akne','Kvalme','Træthed','Søvnbesvær','Trang til sødt','Udflåd','Diarré','Forstoppelse','Svimmelhed'];
+const MONTHS = ['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
+const MON_S = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const WDAYS = ['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
+const WD_S = ['Ma','Ti','On','To','Fr','Lø','Sø'];
+
+function dropSvg(level){
+  // dråbe der fyldes efter styrke 0–4
+  const fills = ['none','var(--f1)','var(--f2)','var(--f3)','var(--f4)'];
+  return `<svg viewBox="0 0 24 24"><path d="M12 3c-3.5 4.6-6 8.2-6 11.4a6 6 0 0 0 12 0C18 11.2 15.5 7.6 12 3z" fill="${fills[level]}" stroke="${level ? 'var(--rose)' : 'currentColor'}" stroke-width="1.8" stroke-linejoin="round"/>${level === 0 ? '<path d="M5 5l14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' : ''}</svg>`;
+}
+
+/* =========================================================
+   Datoer — alt regnes i hele dage (dagnummer siden 1970, UTC)
+   ========================================================= */
+const dn = s => { const [y,m,d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m-1, d) / 864e5); };
+const ds = n => new Date(n * 864e5).toISOString().slice(0, 10);
+const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`; };
+const todayN = () => dn(todayStr());
+const dObj = n => new Date(n * 864e5);
+const fmtShort = n => { const d = dObj(n); return `${d.getUTCDate()}. ${MON_S[d.getUTCMonth()]}`; };
+const fmtLong = n => { const d = dObj(n); return `${WDAYS[d.getUTCDay()]} ${d.getUTCDate()}. ${MONTHS[d.getUTCMonth()]}`; };
+const fmtWd = n => WDAYS[dObj(n).getUTCDay()];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const plural = (n, one, many) => `${n} ${Math.abs(n) === 1 ? one : many}`;
+
+/* =========================================================
+   State
+   ========================================================= */
+const state = {
+  uid: null,
+  days: {},           // 'YYYY-MM-DD' -> række
+  settings: { cycle_length: 28, period_length: 5, luteal_length: 14 },
+  tab: ls.get('cyklus-tab', 'home'),
+  calMonth: null,     // {y, m}
+};
+const cacheKey = () => 'cyklus-cache-' + (state.uid || 'x');
+function saveCache(){ ls.set(cacheKey(), { days: state.days, settings: state.settings }); }
+function loadCache(){ const c = ls.get(cacheKey(), null); if(c){ state.days = c.days || {}; state.settings = { ...state.settings, ...(c.settings || {}) }; } }
+
+/* =========================================================
+   Analyse & forudsigelse
+   ========================================================= */
+function analyze(){
+  const S = state.settings, T = todayN();
+  // Menstruationer = sammenhængende dage med blødning (let eller mere). Huller på op til 2 dage samles.
+  const bleed = Object.values(state.days).filter(d => d.flow >= 2).map(d => dn(d.day)).sort((a,b) => a-b);
+  const periods = [];
+  for(const n of bleed){
+    const cur = periods[periods.length - 1];
+    if(!cur || n - cur.end > 2) periods.push({ start:n, end:n });
+    else cur.end = n;
+  }
+  // Pletblødning lige før/efter tæller med i perioden
+  for(const p of periods){
+    while(state.days[ds(p.start - 1)]?.flow === 1) p.start--;
+    while(state.days[ds(p.end + 1)]?.flow === 1 && p.end + 1 <= T) p.end++;
+  }
+  const cycles = periods.map((p, i) => ({
+    start: p.start, periodLen: p.end - p.start + 1,
+    length: periods[i+1] ? periods[i+1].start - p.start : null
+  }));
+  const valid = cycles.filter(c => c.length && c.length >= 15 && c.length <= 60);
+  const recent = valid.slice(-6).map(c => c.length);
+  const avgLen = recent.length ? Math.round(recent.reduce((a,b) => a+b, 0) / recent.length) : S.cycle_length;
+  const recentP = periods.slice(-6).filter(p => p.end < T || periods.length > 1).map(p => p.end - p.start + 1);
+  const avgPer = recentP.length ? Math.round(recentP.reduce((a,b) => a+b, 0) / recentP.length) : S.period_length;
+  const luteal = Math.min(S.luteal_length, avgLen - 5);
+  const allLens = valid.map(c => c.length);
+  const minLen = allLens.length ? Math.min(...allLens) : null, maxLen = allLens.length ? Math.max(...allLens) : null;
+  const sd = recent.length > 1 ? Math.sqrt(recent.reduce((a,b) => a + (b-avgLen)**2, 0) / recent.length) : null;
+
+  const out = { periods, cycles, valid, avgLen, avgPer, luteal, minLen, maxLen, sd, usingDefaults: recent.length === 0,
+    predPeriods: [], fertile: new Set(), ovul: new Set(), predSet: new Set() };
+  if(!periods.length) return out;
+
+  const last = periods[periods.length - 1];
+  out.last = last;
+  out.cycleDay = T - last.start + 1;
+  let next = last.start + avgLen;
+  out.expected = next;
+  out.late = T > next ? T - next : 0;
+  if(out.late) next = T + 1;          // forsinket: næste forventes "når som helst"
+  out.next = next;
+  out.daysUntil = next - T;
+
+  // Ægløsning/frugtbart vindue for afsluttede cyklusser, den nuværende og de næste 6
+  const addFertile = (nextStart) => {
+    const ov = nextStart - luteal;
+    out.ovul.add(ov);
+    for(let d = ov - 5; d <= ov + 1; d++) out.fertile.add(d);
+    return ov;
+  };
+  for(const c of cycles) if(c.length && c.length >= 15 && c.length <= 60) addFertile(c.start + c.length);
+  out.ovDay = addFertile(last.start + avgLen);
+  out.fertStart = out.ovDay - 5; out.fertEnd = out.ovDay + 1;
+  for(let k = 0; k < 6; k++){
+    const s = next + k * avgLen;
+    out.predPeriods.push(s);
+    for(let d = s; d < s + avgPer; d++) if(d > T) out.predSet.add(d);
+    addFertile(s + avgLen);
+  }
+
+  // Fase i dag
+  // I menstruation: blødning registreret i dag, eller i går og vi er stadig inden for den typiske længde
+  const inPeriod = T >= last.start && (T <= last.end || (last.end >= T - 1 && T - last.start < avgPer));
+  if(out.late) out.phase = ['late', `${plural(out.late, 'dag', 'dage')} forsinket`];
+  else if(inPeriod) out.phase = ['menstruation', 'Menstruation'];
+  else if(T === out.ovDay) out.phase = ['ovulation', 'Ægløsning'];
+  else if(T >= out.fertStart && T <= out.fertEnd) out.phase = ['fertile', 'Frugtbar'];
+  else if(T < out.fertStart) out.phase = ['follicular', 'Follikelfase'];
+  else out.phase = ['luteal', 'Lutealfase'];
+  return out;
+}
+
+/* =========================================================
+   Gem / hent
+   ========================================================= */
+function emptyRec(day){ return { day, flow:0, pain:0, mood:'', symptoms:[], temperature:null, note:'' }; }
+function isEmpty(r){ return !r.flow && !r.pain && !r.mood && !(r.symptoms||[]).length && r.temperature == null && !r.note; }
+
+async function saveDay(rec){
+  const prev = state.days[rec.day];
+  if(isEmpty(rec)) delete state.days[rec.day]; else state.days[rec.day] = rec;
+  saveCache(); render();
+  if(!sb || !state.uid) return;
+  const res = isEmpty(rec)
+    ? await sb.from('cycle_days').delete().eq('user_id', state.uid).eq('day', rec.day)
+    : await sb.from('cycle_days').upsert({ user_id: state.uid, day: rec.day, flow: rec.flow, pain: rec.pain, mood: rec.mood, symptoms: rec.symptoms, temperature: rec.temperature, note: rec.note }, { onConflict: 'user_id,day' });
+  if(res.error){
+    if(prev) state.days[rec.day] = prev; else delete state.days[rec.day];
+    saveCache(); render();
+    toast('Kunne ikke gemme — tjek forbindelsen');
+    console.error(res.error);
+  }
+}
+async function saveMany(recs){
+  for(const r of recs) state.days[r.day] = r;
+  saveCache(); render();
+  if(!sb || !state.uid) return true;
+  const { error } = await sb.from('cycle_days').upsert(recs.map(r => ({ user_id: state.uid, ...r })), { onConflict: 'user_id,day' });
+  if(error){ toast('Kunne ikke gemme — tjek forbindelsen'); console.error(error); await refresh(); return false; }
+  return true;
+}
+async function saveSettings(){
+  saveCache(); render();
+  if(!sb || !state.uid) return;
+  const { error } = await sb.from('cycle_settings').upsert({ user_id: state.uid, ...state.settings }, { onConflict: 'user_id' });
+  if(error){ toast('Kunne ikke gemme indstillinger'); console.error(error); }
+}
+async function refresh(){
+  if(!sb || !state.uid) return;
+  const [d, s] = await Promise.all([
+    sb.from('cycle_days').select('day,flow,pain,mood,symptoms,temperature,note').order('day'),
+    sb.from('cycle_settings').select('cycle_length,period_length,luteal_length').maybeSingle()
+  ]);
+  if(d.error){ console.error(d.error); toast('Offline — viser gemte data'); return; }
+  state.days = {};
+  for(const r of d.data) state.days[r.day] = { ...r, temperature: r.temperature == null ? null : Number(r.temperature), symptoms: r.symptoms || [] };
+  if(s.data) state.settings = { ...state.settings, ...s.data };
+  saveCache(); render();
+}
+
+/* =========================================================
+   Render
+   ========================================================= */
+function render(){
+  const A = analyze();
+  renderHome(A); renderCal(A); renderHist(A);
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === state.tab));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + state.tab));
+  $('topTitle').textContent = { home:'Cyklus', cal:'Kalender', hist:'Historik' }[state.tab];
+}
+
+function dayKind(n, A){
+  const r = state.days[ds(n)];
+  if(r && r.flow) return { cls:'f' + r.flow, flow:r.flow };
+  if(A.predSet.has(n)) return { cls:'pred' };
+  if(A.ovul.has(n)) return { cls:'ov' };
+  if(A.fertile.has(n)) return { cls:'fert' };
+  return { cls:'' };
+}
+
+/* ---------- Ringen ---------- */
+function ringSvg(A){
+  const T = todayN();
+  const N = Math.max(A.avgLen, A.cycleDay);
+  const cx = 150, cy = 150, R = 118, W = 22;
+  const gap = N > 40 ? 0.9 : 1.6;
+  const polar = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  let segs = '';
+  for(let i = 0; i < N; i++){
+    const n = A.last.start + i;
+    const a0 = i * 360 / N + gap / 2, a1 = (i + 1) * 360 / N - gap / 2;
+    const [x0,y0] = polar(a0, R), [x1,y1] = polar(a1, R);
+    const r = state.days[ds(n)];
+    let col = 'var(--line)', dash = '';
+    if(r && r.flow) col = `var(--f${r.flow})`;
+    else if(n > T && i < A.avgPer && n <= A.last.start + A.avgPer - 1 && A.last.end >= T - 1) col = 'var(--rose-soft)';
+    else if(n === A.ovDay) col = 'var(--fert)';
+    else if(n >= A.fertStart && n <= A.fertEnd) col = 'color-mix(in srgb, var(--fert) 40%, var(--bg-alt))';
+    else if(n > A.ovDay) col = 'color-mix(in srgb, var(--lut) 22%, var(--line))';
+    if(n > T) dash = ' opacity=".55"';
+    segs += `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" stroke="${col}" stroke-width="${W}" fill="none"${dash}/>`;
+  }
+  // markør for i dag
+  const ti = A.cycleDay - 1;
+  const [mx,my] = polar((ti + .5) * 360 / N, R);
+  segs += `<circle cx="${mx.toFixed(2)}" cy="${my.toFixed(2)}" r="15" fill="var(--bg-alt)" stroke="var(--ink)" stroke-width="3"/>`;
+  segs += `<circle cx="${mx.toFixed(2)}" cy="${my.toFixed(2)}" r="5" fill="var(--ink)"/>`;
+  // små tal for dag 1, ægløsning og forventet start
+  const label = (i, txt) => { const [x,y] = polar((i + .5) * 360 / N, R - 30); return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="10.5" font-weight="600" fill="var(--muted)">${txt}</text>`; };
+  segs += label(0, '1');
+  const ovi = A.ovDay - A.last.start;
+  if(ovi > 0 && ovi < N && Math.abs(ovi - ti) > 2) segs += label(ovi, '🥚');
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="Cyklusdag ${A.cycleDay} af ca. ${A.avgLen}">${segs}</svg>`;
+}
+
+function renderHome(A){
+  const el = $('view-home');
+  const T = todayN(), tStr = todayStr();
+  const rec = state.days[tStr] || emptyRec(tStr);
+  const logged = !!state.days[tStr];
+  const todayCard = `
+    <div class="card">
+      <h2>I dag · ${esc(fmtLong(T))}<button class="link-btn r" data-open="${tStr}" type="button">Mere&nbsp;›</button></h2>
+      <div class="flows">${FLOWS.map(f => `<button class="flow-btn ${logged && rec.flow === f.v ? 'on' : ''}" data-qflow="${f.v}" type="button">${dropSvg(f.v)}${f.label}</button>`).join('')}</div>
+      ${(rec.symptoms.length || rec.mood || rec.pain || rec.note) ? `<div class="today-extra">
+        ${rec.pain ? `<span class="tag">Smerter: ${PAIN[rec.pain].toLowerCase()}</span>` : ''}
+        ${rec.mood ? `<span class="tag">${esc((MOODS.find(m => m[0] === rec.mood) || ['', rec.mood])[1])}</span>` : ''}
+        ${rec.symptoms.map(s => `<span class="tag">${esc(s)}</span>`).join('')}
+        ${rec.note ? `<span class="tag">📝 ${esc(rec.note.slice(0, 40))}${rec.note.length > 40 ? '…' : ''}</span>` : ''}
+      </div>` : ''}
+    </div>`;
+
+  if(!A.last){
+    el.innerHTML = `
+      <div class="empty">
+        <div class="big">🌸</div>
+        <h2>Velkommen til Cyklus</h2>
+        <p>Registrér din seneste menstruation, så beregner appen hvor du er i cyklussen, og hvornår den næste kommer.</p>
+        <button class="btn" id="addPastBtn" type="button" style="max-width:320px;width:100%">Tilføj seneste menstruation</button>
+      </div>
+      ${todayCard}`;
+    $('addPastBtn').onclick = openAddPeriod;
+    bindToday(el);
+    return;
+  }
+
+  const [phCls, phTxt] = A.phase;
+  let sub;
+  if(A.late) sub = `Forventet ${fmtShort(A.expected)}`;
+  else sub = `af ca. ${A.avgLen} dage`;
+
+  let banner;
+  if(A.late) banner = `<div class="big">Menstruationen er <em>${plural(A.late, 'dag', 'dage')}</em> forsinket</div><div class="muted small">Den var ventet ${fmtLong(A.expected)}. Registrér blødning, når den starter.</div>`;
+  else if(phCls === 'menstruation') banner = `<div class="big">Dag <em>${T - A.last.start + 1}</em> af din menstruation</div><div class="muted small">Startede ${fmtLong(A.last.start)} · plejer at vare ca. ${A.avgPer} dage</div>`;
+  else if(A.daysUntil === 1) banner = `<div class="big">Næste menstruation ventes <em>i morgen</em></div><div class="muted small">${cap(fmtLong(A.next))}</div>`;
+  else banner = `<div class="big">Næste menstruation om <em>${A.daysUntil} dage</em></div><div class="muted small">Ca. ${fmtLong(A.next)} · ±${A.sd != null ? Math.max(1, Math.round(A.sd)) : 3} dage</div>`;
+
+  // uge-strip: 3 dage tilbage + i dag + 3 frem
+  let strip = '';
+  for(let n = T - 3; n <= T + 3; n++){
+    const k = dayKind(n, A);
+    strip += `<button class="d" data-open="${ds(n)}" type="button" style="border:none;background:none;padding:0">${WD_S[(dObj(n).getUTCDay() + 6) % 7]}<span class="n ${k.cls}" style="${n === T ? 'box-shadow:0 0 0 2px var(--ink);' : ''}">${dObj(n).getUTCDate()}</span></button>`;
+  }
+
+  const ovTxt = A.ovDay === T ? 'I dag' : fmtShort(A.ovDay);
+  const ovSub = A.ovDay > T ? `om ${plural(A.ovDay - T, 'dag', 'dage')}` : A.ovDay === T ? 'anslået' : 'passeret';
+  const fertTxt = dObj(A.fertStart).getUTCMonth() === dObj(A.fertEnd).getUTCMonth()
+    ? `${dObj(A.fertStart).getUTCDate()}.–${fmtShort(A.fertEnd)}` : `${fmtShort(A.fertStart)}–${fmtShort(A.fertEnd)}`;
+  const fertSub = A.fertEnd < T ? 'passeret' : A.fertStart > T ? `om ${plural(A.fertStart - T, 'dag', 'dage')}` : 'nu';
+  el.innerHTML = `
+    <div class="ring-wrap">${ringSvg(A)}
+      <div class="ring-center">
+        <span class="phase ${phCls}">${esc(phTxt)}</span>
+        <div class="cday">Dag ${A.cycleDay}</div>
+        <div class="cday-sub">${esc(sub)}</div>
+      </div>
+    </div>
+    <div class="next-banner">${banner}</div>
+    <div class="stats3">
+      <div class="stat"><div class="k"><span class="dot rose"></span>Næste</div><div class="v">${fmtShort(A.next)}</div><div class="s">${A.late ? 'forsinket' : 'om ' + plural(A.daysUntil, 'dag', 'dage')}</div></div>
+      <div class="stat"><div class="k"><span class="dot fert"></span>Ægløsning</div><div class="v">${ovTxt}</div><div class="s">${ovSub}</div></div>
+      <div class="stat"><div class="k"><span class="dot" style="background:color-mix(in srgb, var(--fert) 40%, var(--bg-alt))"></span>Frugtbar</div><div class="v" style="font-size:.92rem;white-space:nowrap">${fertTxt}</div><div class="s">${fertSub}</div></div>
+    </div>
+    <div class="card"><div class="strip">${strip}</div></div>
+    ${todayCard}
+    ${A.usingDefaults ? `<p class="note">Forudsigelsen bygger på en standardcyklus på ${A.avgLen} dage, indtil du har registreret mindst to menstruationer. Du kan tilføje tidligere menstruationer under <b>Historik</b>.</p>` : ''}
+    <p class="note">Beregningerne er estimater og kan ikke bruges som prævention.</p>`;
+  bindToday(el);
+}
+function bindToday(el){
+  el.querySelectorAll('[data-qflow]').forEach(b => b.onclick = () => {
+    const t = todayStr();
+    const r = { ...(state.days[t] || emptyRec(t)) };
+    const v = Number(b.dataset.qflow);
+    r.flow = r.flow === v && v !== 0 ? 0 : v;
+    saveDay(r);
+    toast(r.flow ? `${FLOW_NAMES[r.flow]} registreret` : 'Ingen blødning i dag');
+  });
+  el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openDay(b.dataset.open));
+}
+
+/* ---------- Kalender ---------- */
+function renderCal(A){
+  const el = $('view-cal');
+  const T = todayN(), td = dObj(T);
+  if(!state.calMonth) state.calMonth = { y: td.getUTCFullYear(), m: td.getUTCMonth() };
+  const { y, m } = state.calMonth;
+  const first = Math.round(Date.UTC(y, m, 1) / 864e5);
+  const lastDay = Math.round(Date.UTC(y, m + 1, 0) / 864e5);
+  const startOffset = (dObj(first).getUTCDay() + 6) % 7;
+  const gridStart = first - startOffset;
+  const cells = Math.ceil((startOffset + lastDay - first + 1) / 7) * 7;
+  let html = WD_S.map(w => `<div class="wd">${w}</div>`).join('');
+  for(let i = 0; i < cells; i++){
+    const n = gridStart + i;
+    const k = dayKind(n, A);
+    const r = state.days[ds(n)];
+    const extra = r && (r.symptoms.length || r.note || r.mood || r.pain);
+    const cls = ['c', n < first || n > lastDay ? 'out' : '', n === T ? 'today' : '', n > T ? 'future' : ''].join(' ');
+    html += `<button class="${cls}" data-day="${ds(n)}" type="button" aria-label="${esc(fmtLong(n))}"><span class="n ${k.cls}">${dObj(n).getUTCDate()}</span>${extra ? '<span class="mk"></span>' : ''}</button>`;
+  }
+  // Månedsopsummering
+  let bleedDays = 0, symp = 0;
+  for(let n = first; n <= lastDay; n++){ const r = state.days[ds(n)]; if(r && r.flow >= 1) bleedDays++; if(r && r.symptoms.length) symp++; }
+  const predIn = A.predPeriods.filter(s => s >= first && s <= lastDay);
+  const startsIn = A.periods.filter(p => p.start >= first && p.start <= lastDay);
+  const lines = [];
+  if(startsIn.length) lines.push(`Menstruation startede ${startsIn.map(p => fmtShort(p.start)).join(' og ')}`);
+  if(predIn.length) lines.push(`Næste ventes ${predIn.map(s => fmtShort(s)).join(' og ')}`);
+  if(bleedDays) lines.push(`${plural(bleedDays, 'dag', 'dage')} med blødning`);
+  if(symp) lines.push(`${plural(symp, 'dag', 'dage')} med symptomer`);
+
+  el.innerHTML = `
+    <div class="cal-head">
+      <button class="icon-btn" id="calPrev" type="button" aria-label="Forrige måned"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <h2 class="serif" style="text-align:center">${MONTHS[m]} ${y}</h2>
+      <button class="icon-btn" id="calNext" type="button" aria-label="Næste måned"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+    </div>
+    <div class="card" style="padding:.7rem .55rem;margin-top:0" id="calCard">
+      <div class="cal-grid">${html}</div>
+    </div>
+    <div class="legend">
+      <span><span class="dot rose"></span>Menstruation</span>
+      <span><span class="dot pred"></span>Forventet</span>
+      <span><span class="dot" style="background:var(--fert-soft);border:1px solid var(--fert)"></span>Frugtbar</span>
+      <span><span class="dot ov"></span>Ægløsning</span>
+      <span><span class="dot" style="background:var(--ink);opacity:.55;width:6px;height:6px"></span>Noter/symptomer</span>
+    </div>
+    ${lines.length ? `<div class="card month-sum">${lines.map(esc).join('<br>')}</div>` : ''}
+    ${(y !== td.getUTCFullYear() || m !== td.getUTCMonth()) ? `<div style="text-align:center;margin-top:.6rem"><button class="link-btn" id="calToday" type="button">Gå til i dag</button></div>` : ''}`;
+  const shift = d => { let mm = state.calMonth.m + d, yy = state.calMonth.y; if(mm < 0){ mm = 11; yy--; } if(mm > 11){ mm = 0; yy++; } state.calMonth = { y: yy, m: mm }; renderCal(analyze()); };
+  $('calPrev').onclick = () => shift(-1);
+  $('calNext').onclick = () => shift(1);
+  if($('calToday')) $('calToday').onclick = () => { state.calMonth = null; renderCal(analyze()); };
+  el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
+    if(dn(b.dataset.day) > T){ toast('Du kan ikke registrere fremtidige dage'); return; }
+    openDay(b.dataset.day);
+  });
+  // swipe mellem måneder
+  const card = $('calCard'); let sx = null, sy = null;
+  card.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  card.addEventListener('touchend', e => {
+    if(sx == null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(dx < 0 ? 1 : -1);
+  });
+}
+
+/* ---------- Historik ---------- */
+function renderHist(A){
+  const el = $('view-hist');
+  const T = todayN();
+  if(!A.periods.length){
+    el.innerHTML = `<div class="empty"><div class="big">📊</div><h2>Ingen historik endnu</h2><p>Tilføj dine seneste menstruationer, så får du statistik over cykluslængde og regelmæssighed.</p><button class="btn" id="addPastBtn2" type="button" style="max-width:320px;width:100%">Tilføj tidligere menstruation</button></div>`;
+    $('addPastBtn2').onclick = openAddPeriod;
+    return;
+  }
+  const reg = A.sd == null ? '—' : A.sd <= 2 ? 'Meget regelmæssig' : A.sd <= 4 ? 'Regelmæssig' : 'Uregelmæssig';
+  const shown = A.cycles.slice(-12).reverse();
+  const maxL = Math.max(A.avgLen + 4, ...shown.map(c => c.length || (T - c.start + 1)), 30);
+  const rows = shown.map(c => {
+    const len = c.length || (T - c.start + 1);
+    const cur = !c.length;
+    const ov = c.length ? c.length - A.luteal : null;
+    return `<div class="cyc">
+      <span class="lbl">${fmtShort(c.start)}</span>
+      <span class="bar ${cur ? 'cur' : ''}" style="width:${(len / maxL * 100).toFixed(1)}%">
+        <i style="width:${(Math.min(c.periodLen, len) / len * 100).toFixed(1)}%"></i>
+        ${ov ? `<b style="left:calc(${((ov - .5) / len * 100).toFixed(1)}% - 1.5px)"></b>` : ''}
+      </span>
+      <span class="len">${cur ? `<span class="muted" style="font-weight:500">${len}…</span>` : len}</span>
+    </div>`;
+  }).join('');
+
+  // Symptomer seneste 6 mdr
+  const counts = {};
+  for(const r of Object.values(state.days)) if(dn(r.day) > T - 183) for(const s of r.symptoms) counts[s] = (counts[s] || 0) + 1;
+  const top = Object.entries(counts).sort((a,b) => b[1] - a[1]).slice(0, 6);
+  const topMax = top.length ? top[0][1] : 1;
+
+  // Gns. smerte og blødning på hver menstruationsdag (dag 1..7)
+  const byDay = Array.from({ length: 7 }, () => ({ f:0, n:0, p:0 }));
+  for(const p of A.periods.slice(-6)) for(let i = 0; i < 7; i++){ const r = state.days[ds(p.start + i)]; if(r && r.flow){ byDay[i].f += r.flow; byDay[i].p += r.pain; byDay[i].n++; } }
+  const hasPain = byDay.some(b => b.p);
+  const flowChart = byDay.filter(b => b.n).length ? `
+    <div class="card"><h2>Typisk menstruation<span class="r small">gns. seneste 6</span></h2>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem;align-items:end;height:110px">
+        ${byDay.map((b, i) => { const f = b.n ? b.f / b.n : 0; const p = b.n ? b.p / b.n : 0;
+          return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:.25rem">
+            ${hasPain && p ? `<span style="font-size:.66rem;color:var(--lut);font-weight:700">${'•'.repeat(Math.round(p))}</span>` : ''}
+            <span title="${f.toFixed(1)}" style="width:100%;max-width:30px;height:${Math.max(4, f / 4 * 80)}px;border-radius:8px 8px 4px 4px;background:var(--f${Math.max(1, Math.round(f))});${b.n ? '' : 'opacity:.2'}"></span>
+            <span class="muted" style="font-size:.7rem;font-weight:600">D${i + 1}</span></div>`; }).join('')}
+      </div>
+      <div class="legend" style="margin-top:.6rem"><span>Søjlehøjde = blødningsstyrke</span>${hasPain ? '<span><span style="color:var(--lut);font-weight:700">•••</span> smerte</span>' : ''}</div>
+    </div>` : '';
+
+  el.innerHTML = `
+    <div class="stats2" style="margin-top:.4rem">
+      <div class="stat"><div class="k">Cykluslængde</div><div class="v">${A.avgLen} dage</div><div class="s">${A.usingDefaults ? 'standard (for lidt data)' : `gns. af seneste ${Math.min(6, A.valid.length)}`}</div></div>
+      <div class="stat"><div class="k">Menstruation</div><div class="v">${A.avgPer} dage</div><div class="s">gennemsnit</div></div>
+      <div class="stat"><div class="k">Variation</div><div class="v">${A.minLen != null ? `${A.minLen}–${A.maxLen} dage` : '—'}</div><div class="s">${reg}</div></div>
+      <div class="stat"><div class="k">Registreret</div><div class="v">${plural(A.periods.length, 'menstruation', 'menstruationer')}</div><div class="s">siden ${fmtShort(A.periods[0].start)} ${dObj(A.periods[0].start).getUTCFullYear()}</div></div>
+    </div>
+    <div class="card">
+      <h2>Cyklusser<span class="r small">nyeste øverst</span></h2>
+      <div class="cycles">${rows}</div>
+      <div class="legend"><span><span class="dot rose"></span>Menstruation</span><span><span class="dot" style="background:var(--fert);border-radius:2px;width:4px"></span>Anslået ægløsning</span><span><span class="dot" style="background:var(--line)"></span>Resten af cyklus</span></div>
+    </div>
+    ${flowChart}
+    ${top.length ? `<div class="card"><h2>Hyppigste symptomer<span class="r small">seneste 6 mdr.</span></h2>
+      ${top.map(([s, n]) => `<div class="sym-row"><span>${esc(s)}</span><span class="bar"><i style="width:${(n / topMax * 100).toFixed(0)}%"></i></span><span class="n">${n}</span></div>`).join('')}</div>` : ''}
+    <div style="text-align:center;margin-top:1rem"><button class="btn secondary" id="addPastBtn3" type="button" style="max-width:320px;width:100%">+ Tilføj tidligere menstruation</button></div>`;
+  $('addPastBtn3').onclick = openAddPeriod;
+}
+
+/* =========================================================
+   Sheets
+   ========================================================= */
+function openSheet(title, html){
+  $('sheetTitle').textContent = title;
+  $('sheetBody').innerHTML = html;
+  $('sheetBody').scrollTop = 0;
+  $('scrim').classList.add('show'); $('sheet').classList.add('show');
+}
+function closeSheet(){ $('scrim').classList.remove('show'); $('sheet').classList.remove('show'); }
+$('scrim').onclick = closeSheet;
+$('sheetClose').onclick = closeSheet;
+
+function openDay(day){
+  const n = dn(day);
+  const r = { ...emptyRec(day), ...(state.days[day] || {}) };
+  r.symptoms = [...(r.symptoms || [])];
+  const exists = !!state.days[day];
+  openSheet(cap(fmtLong(n)) + (n === todayN() ? ' · i dag' : ''), `
+    <span class="field-label">Blødning</span>
+    <div class="flows" id="dFlow">${FLOWS.map(f => `<button class="flow-btn ${r.flow === f.v ? 'on' : ''}" data-v="${f.v}" type="button">${dropSvg(f.v)}${f.label}</button>`).join('')}</div>
+    <span class="field-label">Smerter</span>
+    <div class="seg" id="dPain">${PAIN.map((p, i) => `<button class="${r.pain === i ? 'on' : ''}" data-v="${i}" type="button">${p}</button>`).join('')}</div>
+    <span class="field-label">Humør</span>
+    <div class="chips" id="dMood">${MOODS.map(([k, l]) => `<button class="chip ${r.mood === k ? 'on' : ''}" data-v="${k}" type="button">${l}</button>`).join('')}</div>
+    <span class="field-label">Symptomer</span>
+    <div class="chips" id="dSym">${SYMPTOMS.map(s => `<button class="chip ${r.symptoms.includes(s) ? 'on' : ''}" data-v="${esc(s)}" type="button">${esc(s)}</button>`).join('')}</div>
+    <div class="row2">
+      <div><span class="field-label">Temperatur (°C)</span><input class="input" id="dTemp" type="number" inputmode="decimal" step="0.01" min="34" max="42" placeholder="fx 36,55" value="${r.temperature ?? ''}"></div>
+      <div></div>
+    </div>
+    <span class="field-label">Note</span>
+    <textarea class="input" id="dNote" placeholder="Fx medicin, træning, søvn…">${esc(r.note)}</textarea>
+    <div class="btns">
+      ${exists ? '<button class="btn danger" id="dDel" type="button">Ryd dag</button>' : ''}
+      <button class="btn" id="dSave" type="button">Gem</button>
+    </div>`);
+  const body = $('sheetBody');
+  body.querySelectorAll('#dFlow .flow-btn').forEach(b => b.onclick = () => { r.flow = Number(b.dataset.v); body.querySelectorAll('#dFlow .flow-btn').forEach(x => x.classList.toggle('on', x === b)); });
+  body.querySelectorAll('#dPain button').forEach(b => b.onclick = () => { r.pain = Number(b.dataset.v); body.querySelectorAll('#dPain button').forEach(x => x.classList.toggle('on', x === b)); });
+  body.querySelectorAll('#dMood .chip').forEach(b => b.onclick = () => { r.mood = r.mood === b.dataset.v ? '' : b.dataset.v; body.querySelectorAll('#dMood .chip').forEach(x => x.classList.toggle('on', x.dataset.v === r.mood)); });
+  body.querySelectorAll('#dSym .chip').forEach(b => b.onclick = () => {
+    const s = b.dataset.v, i = r.symptoms.indexOf(s);
+    if(i >= 0) r.symptoms.splice(i, 1); else r.symptoms.push(s);
+    b.classList.toggle('on', i < 0);
+  });
+  $('dSave').onclick = () => {
+    const t = $('dTemp').value.trim().replace(',', '.');
+    r.temperature = t === '' ? null : Math.round(Number(t) * 100) / 100;
+    if(r.temperature != null && (isNaN(r.temperature) || r.temperature < 34 || r.temperature > 42)){ toast('Temperaturen skal være mellem 34 og 42 °C'); return; }
+    r.note = $('dNote').value.trim();
+    closeSheet(); saveDay(r); toast('Gemt');
+  };
+  if($('dDel')) $('dDel').onclick = () => { closeSheet(); saveDay(emptyRec(day)); toast('Dagen er ryddet'); };
+}
+
+function openAddPeriod(){
+  const A = analyze();
+  const def = ds(todayN() - (A.last ? 0 : 3));
+  let len = A.avgPer;
+  openSheet('Tilføj menstruation', `
+    <p class="muted small" style="margin:.2rem 0 0">Vælg første dag og hvor mange dage den varede. Dagene registreres som middel blødning — du kan rette hver dag i kalenderen bagefter.</p>
+    <span class="field-label">Første dag</span>
+    <input class="input" id="pStart" type="date" max="${todayStr()}" value="${def}">
+    <span class="field-label">Varighed</span>
+    <div class="stepper"><span class="t">Antal dage</span><button type="button" id="pMinus">−</button><output id="pLen">${len}</output><button type="button" id="pPlus">+</button></div>
+    <div class="btns"><button class="btn secondary" id="pMore" type="button">Gem og tilføj flere</button><button class="btn" id="pSave" type="button">Gem</button></div>`);
+  $('pMinus').onclick = () => { len = Math.max(1, len - 1); $('pLen').textContent = len; };
+  $('pPlus').onclick = () => { len = Math.min(12, len + 1); $('pLen').textContent = len; };
+  const doSave = async (again) => {
+    const v = $('pStart').value;
+    if(!v){ toast('Vælg en dato'); return; }
+    const s = dn(v), T = todayN();
+    if(s > T){ toast('Datoen ligger i fremtiden'); return; }
+    const recs = [];
+    for(let i = 0; i < len && s + i <= T; i++){
+      const d = ds(s + i);
+      const ex = state.days[d];
+      if(ex && ex.flow >= 2) continue;
+      recs.push({ ...emptyRec(d), ...(ex || {}), flow: 3 });
+    }
+    if(recs.length) await saveMany(recs);
+    toast(`Menstruation ${fmtShort(s)} tilføjet`);
+    if(again){ $('pStart').value = ds(s - A.avgLen); }
+    else closeSheet();
+  };
+  $('pSave').onclick = () => doSave(false);
+  $('pMore').onclick = () => doSave(true);
+}
+
+function openSettings(){
+  const S = state.settings;
+  const theme = ls.get('cyklus-theme', 'system');
+  const step = (key, label, hint, min, max) => `<div class="stepper"><span class="t">${label}<small>${hint}</small></span><button type="button" data-k="${key}" data-d="-1">−</button><output id="o_${key}">${S[key]}</output><button type="button" data-k="${key}" data-d="1">+</button></div>`;
+  openSheet('Indstillinger', `
+    <span class="field-label">Standardværdier</span>
+    ${step('cycle_length', 'Cykluslængde', 'bruges indtil du har data', 15, 60)}
+    ${step('period_length', 'Menstruationens længde', 'bruges indtil du har data', 1, 15)}
+    ${step('luteal_length', 'Lutealfase', 'dage fra ægløsning til menstruation', 8, 18)}
+    <span class="field-label">Tema</span>
+    <div class="seg" id="themeSeg">
+      ${[['system','Automatisk'],['light','Lys'],['dark','Mørk']].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? 'on' : ''}" type="button">${l}</button>`).join('')}
+    </div>
+    <span class="field-label">Data</span>
+    <div class="btns" style="margin-top:0"><button class="btn secondary" id="exportBtn" type="button">Eksportér CSV</button><button class="btn secondary" id="logoutBtn" type="button">Log ud</button></div>
+    <p class="note">🔒 Dine data er private: de er knyttet til din egen konto, og ingen andre i familien kan se dem — heller ikke selvom de bruger samme budget- og indkøbsapp.</p>
+    <p class="note">Ægløsning og frugtbart vindue er beregnet ud fra en lutealfase på ${S.luteal_length} dage og er kun vejledende.</p>`);
+  const lim = { cycle_length:[15,60], period_length:[1,15], luteal_length:[8,18] };
+  let t = null;
+  $('sheetBody').querySelectorAll('.stepper button').forEach(b => b.onclick = () => {
+    const k = b.dataset.k; const [mn, mx] = lim[k];
+    S[k] = Math.min(mx, Math.max(mn, S[k] + Number(b.dataset.d)));
+    $('o_' + k).textContent = S[k];
+    clearTimeout(t); t = setTimeout(saveSettings, 500);
+  });
+  $('sheetBody').querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { setTheme(b.dataset.t); $('sheetBody').querySelectorAll('#themeSeg button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('exportBtn').onclick = exportCsv;
+  $('logoutBtn').onclick = async () => { closeSheet(); ls.del(cacheKey()); state.days = {}; if(sb) await sb.auth.signOut(); };
+}
+
+function exportCsv(){
+  const rows = [['dato','blødning','smerter','humør','symptomer','temperatur','note']];
+  for(const r of Object.values(state.days).sort((a,b) => a.day.localeCompare(b.day)))
+    rows.push([r.day, FLOW_NAMES[r.flow], PAIN[r.pain], r.mood, r.symptoms.join('; '), r.temperature ?? '', r.note]);
+  const csv = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `cyklus-${todayStr()}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* =========================================================
+   Diverse
+   ========================================================= */
+let toastTimer = null;
+function toast(text){ $('toast').textContent = text; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2400); }
+
+function setTheme(t){
+  ls.set('cyklus-theme', t);
+  if(t === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+setTheme(ls.get('cyklus-theme', 'system'));
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { state.tab = t.dataset.tab; ls.set('cyklus-tab', state.tab); render(); window.scrollTo(0, 0); });
+$('addBtn').onclick = () => openDay(todayStr());
+$('settingsBtn').onclick = openSettings;
+
+/* =========================================================
+   Login & opstart
+   ========================================================= */
+function showAuth(msg){
+  $('auth').classList.remove('hidden'); $('app').classList.add('hidden');
+  if(msg) $('authError').textContent = msg;
+}
+let booted = false, lastDay = todayStr();
+async function boot(session){
+  state.uid = session.user.id;
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  if(booted) return; booted = true;
+  loadCache(); render();
+  const { data: name, error } = await sb.rpc('my_display_name');
+  if(!error && !name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang endnu.'); return; }
+  await refresh();
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && booted){
+    if(lastDay !== todayStr()){ lastDay = todayStr(); state.calMonth = null; }
+    refresh();
+  }
+});
+
+if(!window.supabase || typeof window.supabase.createClient !== 'function'){
+  const last = ls.get('cyklus-last-uid', null);
+  if(last){ state.uid = last; $('app').classList.remove('hidden'); loadCache(); render(); toast('Offline — viser gemte data'); }
+  else showAuth('Kunne ikke indlæse — tjek internetforbindelsen og genindlæs siden.');
+} else {
+  let recoveryMode = /type=recovery/.test(location.hash + location.search);
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const showRecovery = () => { $('auth').classList.remove('hidden'); $('app').classList.add('hidden'); $('loginCard').classList.add('hidden'); $('recoveryCard').classList.remove('hidden'); };
+  const hashErr = new URLSearchParams(location.hash.slice(1)).get('error_description');
+  if(hashErr){ recoveryMode = false; history.replaceState(null, '', location.pathname); showAuth('Linket virker ikke længere. Bed om et nyt med "Glemt adgangskode?".'); }
+  sb.auth.onAuthStateChange((event, session) => {
+    if(event === 'PASSWORD_RECOVERY'){ recoveryMode = true; showRecovery(); return; }
+    if(session && recoveryMode){ showRecovery(); return; }
+    if(session){ ls.set('cyklus-last-uid', session.user.id); setTimeout(() => boot(session), 0); }
+    else if(!navigator.onLine && ls.get('cyklus-last-uid', null)){ state.uid = ls.get('cyklus-last-uid', null); $('auth').classList.add('hidden'); $('app').classList.remove('hidden'); loadCache(); render(); }
+    else { booted = false; state.uid = null; ls.del('cyklus-last-uid'); showAuth(); }
+  });
+  const doLogin = async () => {
+    const email = $('authEmail').value.trim(), password = $('authPassword').value;
+    $('authError').classList.remove('ok');
+    if(!email || !password){ $('authError').textContent = 'Udfyld e-mail og adgangskode.'; return; }
+    $('authError').textContent = 'Logger ind…';
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    $('authError').textContent = error ? (error.message === 'Invalid login credentials' ? 'Forkert e-mail eller adgangskode.' : error.message) : '';
+  };
+  $('authLoginBtn').onclick = doLogin;
+  $('authPassword').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+  $('authForgotBtn').onclick = async () => {
+    const email = $('authEmail').value.trim(), el = $('authError'); el.classList.remove('ok');
+    if(!email.includes('@')){ el.textContent = 'Skriv din e-mail i feltet ovenfor og tryk igen.'; return; }
+    el.textContent = 'Sender mail…';
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if(error){ el.textContent = error.message; return; }
+    el.classList.add('ok'); el.textContent = 'Tjek din mail for et link til ny adgangskode.';
+  };
+  $('authSignupBtn').onclick = async () => {
+    const email = $('authEmail').value.trim(), password = $('authPassword').value;
+    if(!email || password.length < 6){ $('authError').textContent = 'Skriv e-mail og en adgangskode på mindst 6 tegn.'; return; }
+    $('authError').textContent = 'Opretter konto…';
+    const { error } = await sb.auth.signUp({ email, password });
+    $('authError').textContent = error ? error.message : 'Konto oprettet — tjek din mail og log så ind.';
+  };
+  $('recoverySaveBtn').onclick = async () => {
+    const p1 = $('newPassword').value, p2 = $('newPassword2').value, el = $('recoveryError');
+    if(p1.length < 6){ el.textContent = 'Mindst 6 tegn.'; return; }
+    if(p1 !== p2){ el.textContent = 'De to adgangskoder er ikke ens.'; return; }
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    if(error){ el.textContent = error.message; return; }
+    recoveryMode = false; history.replaceState(null, '', location.pathname);
+    $('recoveryCard').classList.add('hidden'); $('loginCard').classList.remove('hidden');
+    const { data } = await sb.auth.getSession(); if(data.session){ booted = false; boot(data.session); }
+    toast('Ny adgangskode gemt');
+  };
+}
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.error('Service worker fejlede:', err)));
+}
+</script>
+</body>
+</html>
