@@ -133,3 +133,22 @@ create policy "shared read cycle_settings" on public.cycle_settings for select t
 -- cycle_family(): familien undtagen mig (til "Del med …")   cycle_shared_with_me(): hvem har delt med mig (id + navn)
 -- Begge security definer, kun for allowed users. Se migrationen for fuld definition.
 -- Alle funktioner: revoke execute from anon, public; grant execute to authenticated.
+
+-- ---------------------------------------------------------------------------
+-- Ventende overflytning (migration "cyklus_pending_transfer"): flyt registreringer fra én konto til en person,
+-- der endnu ikke er oprettet. Trigger på auth.users flytter cycle_days (+ cycle_settings, hvis modtageren
+-- ikke har nogen) i det øjeblik modtagerens e-mail er bekræftet. Fejl stopper aldrig kontooprettelsen.
+-- Brugt til: Runes testregistreringer -> Lærke.
+create table public.cycle_pending_transfers (
+  id bigint generated always as identity primary key,
+  from_user uuid not null references auth.users(id) on delete cascade,
+  to_email text not null,
+  created_at timestamptz not null default now(),
+  done_at timestamptz,
+  moved_days int
+);
+alter table public.cycle_pending_transfers enable row level security;  -- kun service role
+-- function public.cycle_apply_transfers() (security definer) + triggers
+--   cycle_apply_transfers_ins (after insert on auth.users)
+--   cycle_apply_transfers_upd (after update of email_confirmed_at, når den går fra null til en værdi)
+-- Se migrationen for fuld definition.
