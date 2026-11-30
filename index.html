@@ -250,6 +250,19 @@
   .switch input:checked + span{background:var(--rose);}
   .switch input:checked + span::after{transform:translateX(18px);}
   .switch input:disabled + span{opacity:.5;}
+  .menu-item.is-hidden .e, .menu-item.is-hidden .t{opacity:.45;}
+  .seg-tabs{margin:.1rem 0 .9rem;}
+  .icon-prev{width:72px;height:72px;border-radius:20px;background:var(--bg-alt);border:1.5px solid var(--line);font-size:2.3rem;display:grid;place-items:center;margin:.2rem auto .2rem;}
+  .emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:.3rem;}
+  .emoji-grid button{aspect-ratio:1;border:1.5px solid var(--line);background:var(--bg-alt);border-radius:10px;font-size:1.3rem;padding:0;display:grid;place-items:center;line-height:1;}
+  .emoji-grid button.on{border-color:var(--rose);background:var(--rose-soft);}
+  .grp-seg button{font-size:.8rem;}
+  .back-link{border:none;background:none;color:var(--rose);font-weight:600;font-size:.9rem;padding:0 0 .6rem;}
+  body.ro #addBtn, body.ro .ro-hide{display:none !important;}
+  .view-pill{display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;font-weight:600;background:var(--rose-soft);color:var(--rose);border-radius:999px;padding:.15rem .55rem;}
+  .kv{display:flex;gap:.6rem;padding:.55rem 0;border-top:1px solid var(--line);font-size:.92rem;}
+  .kv:first-child{border-top:none;}
+  .kv .k{color:var(--muted);width:6.5rem;flex:none;}
   .upcoming{font-size:.86rem;line-height:1.55;}
   .upcoming b{font-weight:600;}
   .note{font-size:.8rem;color:var(--muted);line-height:1.45;margin-top:1rem;}
@@ -349,8 +362,30 @@ const FLOWS = [
 ];
 const FLOW_NAMES = ['Ingen blødning','Pletblødning','Let blødning','Middel blødning','Kraftig blødning'];
 const PAIN = ['Ingen','Let','Middel','Stærk'];
-const MOODS = [['glad','😊 Glad'],['rolig','😌 Rolig'],['neutral','😐 Neutral'],['ked','😢 Ked af det'],['irritabel','😠 Irritabel'],['angst','😰 Urolig'],['træt','😴 Træt']];
-const SYMPTOMS = ['Kramper','Hovedpine','Ømme bryster','Oppustethed','Rygsmerter','Akne','Kvalme','Træthed','Søvnbesvær','Trang til sødt','Udflåd','Diarré','Forstoppelse','Svimmelhed'];
+// Standardlister — brugeren kan tilføje egne, skifte ikon, omdøbe og skjule (gemmes i cycle_settings)
+const DEFAULT_MOODS = [
+  { key:'glad', name:'Glad', icon:'😊', group:'good' },
+  { key:'rolig', name:'Rolig', icon:'😌', group:'good' },
+  { key:'neutral', name:'Neutral', icon:'😐', group:'neutral' },
+  { key:'ked', name:'Ked af det', icon:'😢', group:'low' },
+  { key:'irritabel', name:'Irritabel', icon:'😠', group:'low' },
+  { key:'angst', name:'Urolig', icon:'😰', group:'low' },
+  { key:'træt', name:'Træt', icon:'😴', group:'tired' },
+];
+const DEFAULT_SYMPTOMS = [
+  { name:'Kramper', icon:'🌀' }, { name:'Hovedpine', icon:'🤕' }, { name:'Ømme bryster', icon:'💗' }, { name:'Oppustethed', icon:'🎈' },
+  { name:'Rygsmerter', icon:'🦴' }, { name:'Akne', icon:'🔴' }, { name:'Kvalme', icon:'🤢' }, { name:'Træthed', icon:'🥱' },
+  { name:'Søvnbesvær', icon:'🌙' }, { name:'Trang til sødt', icon:'🍫' }, { name:'Udflåd', icon:'💧' }, { name:'Diarré', icon:'🚽' },
+  { name:'Forstoppelse', icon:'🧱' }, { name:'Svimmelhed', icon:'💫' },
+];
+const SYM_ICONS = ['🌀','🤕','💗','🎈','🦴','🔴','🤢','🥱','🌙','🍫','💧','🚽','🧱','💫','🔥','❄️','🤧','🫃','🍽️','🍷','☕','💊','🩹','🌡️','🧠','👁️','🦷','💤','⚡','🌊','🍞','🧂','🥵','🥶','😵‍💫','🤯','🩸','🌸','🍬','🥗','🏃‍♀️','🧘‍♀️','🦵','💪','🫁','🤒','🪫','📍'];
+const MOOD_ICONS = ['😊','😌','😐','😢','😠','😰','😴','🥰','😍','🤩','😎','🥳','😇','🙂','😕','😔','😞','😩','😫','😤','😡','🤬','😭','😟','😬','🤯','🥴','🤒','🫠','😑','🙃','🤗','💪','✨','🌈','☀️','⛅','🌧️','⚡','❤️','💔','🫶','🧘‍♀️','🔋','🪫','🌪️','🍃','🎉'];
+const moodList = () => state.settings.mood_list || DEFAULT_MOODS;
+const symptomList = () => state.settings.symptom_list || DEFAULT_SYMPTOMS;
+function moodInfo(k){ return moodList().find(m => m.key === k) || DEFAULT_MOODS.find(m => m.key === k) || { key:k, name:k, icon:'•', group:'neutral' }; }
+const moodLabel = k => { const m = moodInfo(k); return `${m.icon} ${m.name}`; };
+function symIcon(n){ const x = symptomList().find(v => v.name === n) || DEFAULT_SYMPTOMS.find(v => v.name === n); return x ? x.icon : '•'; }
+const symLabel = n => `${symIcon(n)} ${n}`;
 const MONTHS = ['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
 const MON_S = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
 const WDAYS = ['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
@@ -381,12 +416,19 @@ const plural = (n, one, many) => `${n} ${Math.abs(n) === 1 ? one : many}`;
    ========================================================= */
 const state = {
   uid: null,
+  target: null,       // hvis cyklus vises (egen eller delt)
+  targetName: '',
+  shares: [],         // [{owner_id, display_name}] — delt med mig
   days: {},           // 'YYYY-MM-DD' -> række
-  settings: { cycle_length: 28, period_length: 5, luteal_length: 14, remind_days_before: 2, remind_on_day: true, remind_late: true, remind_fertile: false, remind_discreet: false },
+  settings: { cycle_length: 28, period_length: 5, luteal_length: 14, remind_days_before: 2, remind_on_day: true, remind_late: true, remind_fertile: false, remind_discreet: false, symptom_list: null, mood_list: null },
   tab: ls.get('cyklus-tab', 'home'),
   calMonth: null,     // {y, m}
 };
-const cacheKey = () => 'cyklus-cache-' + (state.uid || 'x');
+const tgt = () => state.target || state.uid;
+const ro = () => !!state.target && state.target !== state.uid;   // ser en andens cyklus (kun læse)
+const genitive = n => /[sxz]$/i.test(n) ? n + "'" : n + 's';
+const DEFAULT_SETTINGS = JSON.parse(JSON.stringify(state.settings));
+const cacheKey = () => 'cyklus-cache-' + (tgt() || 'x');
 function saveCache(){ ls.set(cacheKey(), { days: state.days, settings: state.settings }); }
 function loadCache(){ const c = ls.get(cacheKey(), null); if(c){ state.days = c.days || {}; state.settings = { ...state.settings, ...(c.settings || {}) }; } }
 
@@ -472,6 +514,7 @@ function emptyRec(day){ return { day, flow:0, pain:0, mood:'', symptoms:[], temp
 function isEmpty(r){ return !r.flow && !r.pain && !r.mood && !(r.symptoms||[]).length && r.temperature == null && !r.note; }
 
 async function saveDay(rec){
+  if(ro()){ toast(`Du kan kun se ${genitive(state.targetName)} data`); return; }
   const prev = state.days[rec.day];
   if(isEmpty(rec)) delete state.days[rec.day]; else state.days[rec.day] = rec;
   saveCache(); render();
@@ -487,6 +530,7 @@ async function saveDay(rec){
   }
 }
 async function saveMany(recs){
+  if(ro()) return false;
   for(const r of recs) state.days[r.day] = r;
   saveCache(); render();
   if(!sb || !state.uid) return true;
@@ -495,6 +539,7 @@ async function saveMany(recs){
   return true;
 }
 async function saveSettings(){
+  if(ro()) return;
   saveCache(); render();
   if(!sb || !state.uid) return;
   const { error } = await sb.from('cycle_settings').upsert({ user_id: state.uid, ...state.settings }, { onConflict: 'user_id' });
@@ -502,14 +547,16 @@ async function saveSettings(){
 }
 async function refresh(){
   if(!sb || !state.uid) return;
+  const who = tgt();
   const [d, s] = await Promise.all([
-    sb.from('cycle_days').select('day,flow,pain,mood,symptoms,temperature,note').order('day'),
-    sb.from('cycle_settings').select('cycle_length,period_length,luteal_length,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet').maybeSingle()
+    sb.from('cycle_days').select('day,flow,pain,mood,symptoms,temperature,note').eq('user_id', who).order('day'),
+    sb.from('cycle_settings').select('cycle_length,period_length,luteal_length,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet,symptom_list,mood_list').eq('user_id', who).maybeSingle()
   ]);
   if(d.error){ console.error(d.error); toast('Offline — viser gemte data'); return; }
   state.days = {};
   for(const r of d.data) state.days[r.day] = { ...r, temperature: r.temperature == null ? null : Number(r.temperature), symptoms: r.symptoms || [] };
-  if(s.data) state.settings = { ...state.settings, ...s.data };
+  if(who !== tgt()) return; // skiftet visning imens
+  state.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...(s.data || {}) };
   saveCache(); render();
 }
 
@@ -521,7 +568,8 @@ function render(){
   renderHome(A); renderCal(A); renderHist(A);
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === state.tab));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + state.tab));
-  $('topTitle').textContent = { home:'Cyklus', cal:'Kalender', hist:'Historik' }[state.tab];
+  document.body.classList.toggle('ro', ro());
+  $('topTitle').textContent = state.tab === 'home' ? (ro() ? `${genitive(state.targetName)} cyklus` : 'Cyklus') : ({ cal:'Kalender', hist:'Historik' }[state.tab] + (ro() ? ` · ${state.targetName}` : ''));
 }
 
 function dayKind(n, A){
@@ -573,18 +621,31 @@ function renderHome(A){
   const T = todayN(), tStr = todayStr();
   const rec = state.days[tStr] || emptyRec(tStr);
   const logged = !!state.days[tStr];
-  const todayCard = `
+  const todayCard = ro() ? `
+    <div class="card">
+      <h2>I dag · ${esc(fmtLong(T))}${logged ? `<button class="link-btn r" data-open="${tStr}" type="button">Se&nbsp;›</button>` : ''}</h2>
+      <div class="small">${logged ? (rec.flow ? `${dropSvg(rec.flow).replace('<svg ', '<svg style="width:18px;height:18px;vertical-align:-4px" ')} ${FLOW_NAMES[rec.flow]}` : 'Ingen blødning') : `<span class="muted">${esc(state.targetName)} har ikke registreret noget i dag.</span>`}</div>
+      ${(rec.symptoms.length || rec.mood || rec.pain) ? `<div class="today-extra">
+        ${rec.pain ? `<span class="tag">Smerter: ${PAIN[rec.pain].toLowerCase()}</span>` : ''}
+        ${rec.mood ? `<span class="tag">${esc(moodLabel(rec.mood))}</span>` : ''}
+        ${rec.symptoms.map(s => `<span class="tag">${esc(symLabel(s))}</span>`).join('')}
+      </div>` : ''}
+    </div>` : `
     <div class="card">
       <h2>I dag · ${esc(fmtLong(T))}<button class="link-btn r" data-open="${tStr}" type="button">Mere&nbsp;›</button></h2>
       <div class="flows">${FLOWS.map(f => `<button class="flow-btn ${logged && rec.flow === f.v ? 'on' : ''}" data-qflow="${f.v}" type="button">${dropSvg(f.v)}${f.label}</button>`).join('')}</div>
       ${(rec.symptoms.length || rec.mood || rec.pain || rec.note) ? `<div class="today-extra">
         ${rec.pain ? `<span class="tag">Smerter: ${PAIN[rec.pain].toLowerCase()}</span>` : ''}
-        ${rec.mood ? `<span class="tag">${esc((MOODS.find(m => m[0] === rec.mood) || ['', rec.mood])[1])}</span>` : ''}
-        ${rec.symptoms.map(s => `<span class="tag">${esc(s)}</span>`).join('')}
+        ${rec.mood ? `<span class="tag">${esc(moodLabel(rec.mood))}</span>` : ''}
+        ${rec.symptoms.map(s => `<span class="tag">${esc(symLabel(s))}</span>`).join('')}
         ${rec.note ? `<span class="tag">📝 ${esc(rec.note.slice(0, 40))}${rec.note.length > 40 ? '…' : ''}</span>` : ''}
       </div>` : ''}
     </div>`;
 
+  if(!A.last && ro()){
+    el.innerHTML = `<div class="empty"><div class="big">🌸</div><h2>Intet at vise endnu</h2><p>${esc(state.targetName)} har ikke registreret en menstruation endnu. Når det sker, kan du følge cyklussen her.</p></div>`;
+    return;
+  }
   if(!A.last){
     el.innerHTML = `
       <div class="empty">
@@ -726,6 +787,7 @@ function renderHist(A){
   const el = $('view-hist');
   const T = todayN();
   if(!A.periods.length){
+    if(ro()){ el.innerHTML = `<div class="empty"><div class="big">📊</div><h2>Ingen historik endnu</h2><p>${esc(state.targetName)} har ikke registreret nogen menstruationer endnu.</p></div>`; return; }
     el.innerHTML = `<div class="empty"><div class="big">📊</div><h2>Ingen historik endnu</h2><p>Tilføj dine seneste menstruationer, så får du statistik over cykluslængde og regelmæssighed.</p><button class="btn" id="addPastBtn2" type="button" style="max-width:320px;width:100%">Tilføj tidligere menstruation</button></div>`;
     $('addPastBtn2').onclick = openAddPeriod;
     return;
@@ -778,13 +840,12 @@ function renderHist(A){
     </div>
     ${flowChart}
     ${bodyMoodHtml(A)}
-    <div style="text-align:center;margin-top:1rem"><button class="btn secondary" id="addPastBtn3" type="button" style="max-width:320px;width:100%">+ Tilføj tidligere menstruation</button></div>`;
+    <div class="ro-hide" style="text-align:center;margin-top:1rem"><button class="btn secondary" id="addPastBtn3" type="button" style="max-width:320px;width:100%">+ Tilføj tidligere menstruation</button></div>`;
   $('addPastBtn3').onclick = openAddPeriod;
 }
 
 
 /* ---------- Krop & humør (Historik) ---------- */
-const MOOD_GROUP = { glad:'good', rolig:'good', neutral:'neutral', træt:'tired', ked:'low', irritabel:'low', angst:'low' };
 // fast rækkefølge = valideret rækkefølge i paletten
 const MOOD_GROUPS = [['good','😊 Godt','--m-good'],['low','😔 Lavt','--m-low'],['neutral','😐 Neutralt','--m-neutral'],['tired','😴 Træt','--m-tired']];
 const PHASES = [['mens','Menstruation','Mens.'],['foll','Follikelfase','Follikel'],['ovu','Ægløsning','Ægl.'],['lut','Lutealfase','Luteal']];
@@ -812,7 +873,7 @@ function bodyMoodHtml(A){
     if(r.pain) painAny++;
   }
   const symRows = Object.entries(totals).sort((a,b) => b[1] - a[1]).slice(0, 7).map(([s]) => s);
-  const rowsDef = [...(painAny ? [['__pain', 'Smerter']] : []), ...symRows.map(s => [s, s])];
+  const rowsDef = [...(painAny ? [['__pain', 'Smerter']] : []), ...symRows.map(s => [s, symLabel(s)])];
   const cols = `grid-template-columns:repeat(${L},1fr)`;
   const insights = [];
   let heat = '';
@@ -867,7 +928,7 @@ function bodyMoodHtml(A){
   for(const c of cyc) for(let cd = 1; cd <= c.cover; cd++){
     const r = rec(c, cd); if(!r || !r.mood) continue;
     const ph = byPh[phaseOfCd(cd, c.len, c.periodLen, A.luteal)];
-    const g = MOOD_GROUP[r.mood] || 'neutral';
+    const g = moodInfo(r.mood).group || 'neutral';
     ph.tot++; ph.g[g] = (ph.g[g] || 0) + 1; ph.m[r.mood] = (ph.m[r.mood] || 0) + 1;
   }
   const moodTotal = Object.values(byPh).reduce((s, p) => s + p.tot, 0);
@@ -881,7 +942,7 @@ function bodyMoodHtml(A){
         return `<i class="${g}" style="flex:${p.g[g]};background:var(${v})" data-tip="${name}: ${lbl}<br>${p.g[g]} af ${p.tot} dage (${pct} %)">${pct >= 14 ? pct + '%' : ''}</i>`;
       }).join('');
       const [topMood, topN] = Object.entries(p.m).sort((a,b) => b[1] - a[1])[0];
-      const topLbl = (MOODS.find(m => m[0] === topMood) || ['', topMood])[1];
+      const topLbl = moodLabel(topMood);
       return `<div class="mood-row"><div class="mtop">${name}<span>${plural(p.tot, 'dag', 'dage')}</span></div><div class="mbar">${segs}</div><div class="most">Oftest: ${esc(topLbl)} (${Math.round(topN / p.tot * 100)} %)</div></div>`;
     }).join('');
     // indsigt: hvor er humøret lavest/bedst
@@ -908,10 +969,10 @@ function bodyMoodHtml(A){
       if(cd > c.cover) return '<i style="background:transparent"></i>';
       const n = c.start + i, r = state.days[ds(n)];
       if(!r) return `<i data-tip="${esc(fmtShort(n))} · dag ${cd}<br>intet registreret"></i>`;
-      const g = MOOD_GROUP[r.mood];
+      const g = moodInfo(r.mood).group;
       const cls = [(r.symptoms.length || r.pain) ? 's' : '', g === 'low' ? 'ml' : g === 'good' ? 'mg' : ''].join(' ');
       const bg = r.flow ? `var(--f${r.flow})` : '';
-      const tip = [`${fmtShort(n)} · dag ${cd}`, r.flow ? FLOW_NAMES[r.flow] : '', r.pain ? `Smerter: ${PAIN[r.pain].toLowerCase()}` : '', r.symptoms.join(', '), r.mood ? (MOODS.find(m => m[0] === r.mood) || ['', r.mood])[1] : ''].filter(Boolean).map(esc).join('<br>');
+      const tip = [`${fmtShort(n)} · dag ${cd}`, r.flow ? FLOW_NAMES[r.flow] : '', r.pain ? `Smerter: ${PAIN[r.pain].toLowerCase()}` : '', r.symptoms.map(symLabel).join(', '), r.mood ? moodLabel(r.mood) : ''].filter(Boolean).map(esc).join('<br>');
       return `<i class="${cls}" style="${bg ? 'background:' + bg : ''}" data-tip="${tip}"></i>`;
     }).join('');
     return `<span class="lbl">${fmtShort(c.start)}</span><div class="cells" style="${ddCols}">${cells}</div>`;
@@ -960,7 +1021,24 @@ function closeSheet(){ $('scrim').classList.remove('show'); $('sheet').classList
 $('scrim').onclick = closeSheet;
 $('sheetClose').onclick = closeSheet;
 
+function openDayView(day){
+  const n = dn(day), r = state.days[day];
+  const kv = (k, v) => v ? `<div class="kv"><span class="k">${k}</span><span>${v}</span></div>` : '';
+  openSheet(cap(fmtLong(n)), r ? `
+    <div class="card" style="margin-top:0">
+      ${kv('Blødning', r.flow ? `${dropSvg(r.flow).replace('<svg ', '<svg style="width:18px;height:18px;vertical-align:-4px" ')} ${FLOW_NAMES[r.flow]}` : 'Ingen')}
+      ${kv('Smerter', r.pain ? PAIN[r.pain] : '')}
+      ${kv('Humør', r.mood ? esc(moodLabel(r.mood)) : '')}
+      ${kv('Symptomer', r.symptoms.map(x => esc(symLabel(x))).join('<br>'))}
+      ${kv('Temperatur', r.temperature != null ? String(r.temperature).replace('.', ',') + ' °C' : '')}
+      ${kv('Note', esc(r.note).replace(/\n/g, '<br>'))}
+    </div>
+    <p class="note">Registreret af ${esc(state.targetName)} — du kan kun se, ikke ændre.</p>` :
+    `<p class="muted">${esc(state.targetName)} har ikke registreret noget denne dag.</p>`);
+}
+
 function openDay(day){
+  if(ro()) return openDayView(day);
   const n = dn(day);
   const r = { ...emptyRec(day), ...(state.days[day] || {}) };
   r.symptoms = [...(r.symptoms || [])];
@@ -971,9 +1049,10 @@ function openDay(day){
     <span class="field-label">Smerter</span>
     <div class="seg" id="dPain">${PAIN.map((p, i) => `<button class="${r.pain === i ? 'on' : ''}" data-v="${i}" type="button">${p}</button>`).join('')}</div>
     <span class="field-label">Humør</span>
-    <div class="chips" id="dMood">${MOODS.map(([k, l]) => `<button class="chip ${r.mood === k ? 'on' : ''}" data-v="${k}" type="button">${l}</button>`).join('')}</div>
+    <div class="chips" id="dMood">${moodList().filter(m => !m.hidden || m.key === r.mood).concat(r.mood && !moodList().some(m => m.key === r.mood) ? [moodInfo(r.mood)] : []).map(m => `<button class="chip ${r.mood === m.key ? 'on' : ''}" data-v="${esc(m.key)}" type="button">${esc(m.icon)} ${esc(m.name)}</button>`).join('')}</div>
     <span class="field-label">Symptomer</span>
-    <div class="chips" id="dSym">${SYMPTOMS.map(s => `<button class="chip ${r.symptoms.includes(s) ? 'on' : ''}" data-v="${esc(s)}" type="button">${esc(s)}</button>`).join('')}</div>
+    <div class="chips" id="dSym">${symptomList().filter(x => !x.hidden || r.symptoms.includes(x.name)).map(x => x.name).concat(r.symptoms.filter(n => !symptomList().some(x => x.name === n))).map(n => `<button class="chip ${r.symptoms.includes(n) ? 'on' : ''}" data-v="${esc(n)}" type="button">${esc(symLabel(n))}</button>`).join('')}</div>
+    <div style="text-align:right;margin-top:.3rem"><button class="link-btn" id="dCustomize" type="button">✏️ Tilpas symptomer og humør</button></div>
     <div class="row2">
       <div><span class="field-label">Temperatur (°C)</span><input class="input" id="dTemp" type="number" inputmode="decimal" step="0.01" min="34" max="42" placeholder="fx 36,55" value="${r.temperature ?? ''}"></div>
       <div></div>
@@ -993,6 +1072,7 @@ function openDay(day){
     if(i >= 0) r.symptoms.splice(i, 1); else r.symptoms.push(s);
     b.classList.toggle('on', i < 0);
   });
+  $('dCustomize').onclick = () => openListEditor('symptom');
   $('dSave').onclick = () => {
     const t = $('dTemp').value.trim().replace(',', '.');
     r.temperature = t === '' ? null : Math.round(Number(t) * 100) / 100;
@@ -1041,20 +1121,32 @@ function openSettings(){
   const S = state.settings;
   const theme = ls.get('cyklus-theme', 'system');
   const step = (key, label, hint, min, max) => `<div class="stepper"><span class="t">${label}<small>${hint}</small></span><button type="button" data-k="${key}" data-d="-1">−</button><output id="o_${key}">${S[key]}</output><button type="button" data-k="${key}" data-d="1">+</button></div>`;
+  const views = state.shares.length ? `
+    <span class="field-label">Vis cyklus for</span>
+    ${state.shares.map(x => `<button class="menu-item" data-view="${x.owner_id}" type="button"><span class="e">🌸</span><span class="t">${esc(genitive(x.display_name))} cyklus<small>delt med dig · kun se</small></span><span class="chev">${tgt() === x.owner_id ? '✓' : ''}</span></button>`).join('')}
+    <button class="menu-item" data-view="${state.uid}" type="button"><span class="e">👤</span><span class="t">Min egen cyklus</span><span class="chev">${tgt() === state.uid ? '✓' : ''}</span></button>` : '';
   openSheet('Indstillinger', `
+    ${views}
+    <div class="ro-hide">
+    <span class="field-label">Deling</span>
+    <button class="menu-item" id="shareBtn" type="button"><span class="e">🤝</span><span class="t">Del min cyklus<small>Lad fx din partner se dine registreringer</small></span><span class="chev">›</span></button>
     <span class="field-label">Påmindelser</span>
     <button class="menu-item" id="pushBtn" type="button"><span class="e">🔔</span><span class="t">Push-påmindelser<small>Fx 2 dage før næste menstruation</small></span><span class="chev">›</span></button>
+    <span class="field-label">Registrering</span>
+    <button class="menu-item" id="symListBtn" type="button"><span class="e">🌀</span><span class="t">Symptomer<small>Tilføj egne, vælg ikon, skjul dem du ikke bruger</small></span><span class="chev">›</span></button>
+    <button class="menu-item" id="moodListBtn" type="button"><span class="e">😊</span><span class="t">Humør<small>Tilføj egne, vælg ikon og gruppe</small></span><span class="chev">›</span></button>
     <span class="field-label">Standardværdier</span>
     ${step('cycle_length', 'Cykluslængde', 'bruges indtil du har data', 15, 60)}
     ${step('period_length', 'Menstruationens længde', 'bruges indtil du har data', 1, 15)}
     ${step('luteal_length', 'Lutealfase', 'dage fra ægløsning til menstruation', 8, 18)}
+    </div>
     <span class="field-label">Tema</span>
     <div class="seg" id="themeSeg">
       ${[['system','Automatisk'],['light','Lys'],['dark','Mørk']].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? 'on' : ''}" type="button">${l}</button>`).join('')}
     </div>
     <span class="field-label">Data</span>
     <div class="btns" style="margin-top:0"><button class="btn secondary" id="exportBtn" type="button">Eksportér CSV</button><button class="btn secondary" id="logoutBtn" type="button">Log ud</button></div>
-    <p class="note">🔒 Dine data er private: de er knyttet til din egen konto, og ingen andre i familien kan se dem — heller ikke selvom de bruger samme budget- og indkøbsapp.</p>
+    <p class="note">${ro() ? `👀 Du ser ${esc(genitive(state.targetName))} cyklus, fordi ${esc(state.targetName)} har delt den med dig. Du kan ikke ændre noget.` : '🔒 Dine data er private: kun du kan se dem, medmindre du selv deler dem under <b>Deling</b>.'}</p>
     <p class="note">Ægløsning og frugtbart vindue er beregnet ud fra en lutealfase på ${S.luteal_length} dage og er kun vejledende.</p>`);
   const lim = { cycle_length:[15,60], period_length:[1,15], luteal_length:[8,18] };
   let t = null;
@@ -1067,17 +1159,182 @@ function openSettings(){
   $('sheetBody').querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { setTheme(b.dataset.t); $('sheetBody').querySelectorAll('#themeSeg button').forEach(x => x.classList.toggle('on', x === b)); });
   $('exportBtn').onclick = exportCsv;
   $('pushBtn').onclick = openPush;
+  $('shareBtn').onclick = openSharing;
+  $('sheetBody').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { closeSheet(); setView(b.dataset.view); });
+  $('symListBtn').onclick = () => openListEditor('symptom');
+  $('moodListBtn').onclick = () => openListEditor('mood');
   $('logoutBtn').onclick = async () => { closeSheet(); ls.del(cacheKey()); state.days = {}; if(sb) await sb.auth.signOut(); };
+}
+
+
+/* =========================================================
+   Egne symptomer og humør
+   ========================================================= */
+const GROUP_LBL = { good:'😊 Godt', low:'😔 Lavt', neutral:'😐 Neutralt', tired:'😴 Træt' };
+const listKey = kind => kind === 'mood' ? 'mood_list' : 'symptom_list';
+const curList = kind => (kind === 'mood' ? moodList() : symptomList()).map(x => ({ ...x }));
+function commitList(kind, list){ state.settings[listKey(kind)] = list; saveSettings(); }
+const isUsed = (kind, item) => Object.values(state.days).some(r => kind === 'mood' ? r.mood === item.key : r.symptoms.includes(item.name));
+
+function openListEditor(kind){
+  const list = curList(kind);
+  const isMood = kind === 'mood';
+  const customized = !!state.settings[listKey(kind)];
+  openSheet(isMood ? 'Humør' : 'Symptomer', `
+    <button class="back-link" id="leBack" type="button">‹ Indstillinger</button>
+    <div class="seg seg-tabs"><button data-k="symptom" class="${isMood ? '' : 'on'}" type="button">Symptomer</button><button data-k="mood" class="${isMood ? 'on' : ''}" type="button">Humør</button></div>
+    <button class="btn" id="leAdd" type="button" style="width:100%;margin-bottom:.8rem">+ Tilføj ${isMood ? 'humør' : 'symptom'}</button>
+    ${list.map((x, i) => `
+      <div style="display:flex;gap:.35rem;align-items:stretch">
+        <button class="menu-item ${x.hidden ? 'is-hidden' : ''}" data-i="${i}" type="button" style="flex:1">
+          <span class="e">${esc(x.icon)}</span>
+          <span class="t">${esc(x.name)}<small>${[isMood ? GROUP_LBL[x.group] : '', x.custom ? 'egen' : '', x.hidden ? 'skjult' : ''].filter(Boolean).join(' · ') || 'standard'}</small></span>
+          <span class="chev">›</span>
+        </button>
+        <div style="display:flex;flex-direction:column;gap:.2rem;margin-bottom:.45rem">
+          <button class="icon-btn" data-up="${i}" type="button" aria-label="Flyt op" style="height:50%;width:32px;border-radius:9px" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="icon-btn" data-down="${i}" type="button" aria-label="Flyt ned" style="height:50%;width:32px;border-radius:9px" ${i === list.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+      </div>`).join('')}
+    <p class="note">Tryk på en linje for at skifte ikon, navn${isMood ? ' eller gruppe' : ''} — eller for at skjule den. Skjulte vises ikke ved registrering, men bliver i din historik.</p>
+    ${customized ? '<div style="text-align:center"><button class="link-btn" id="leReset" type="button">Nulstil til standardlisten</button></div>' : ''}`);
+  const b = $('sheetBody');
+  $('leBack').onclick = openSettings;
+  b.querySelectorAll('.seg-tabs button').forEach(x => x.onclick = () => openListEditor(x.dataset.k));
+  $('leAdd').onclick = () => openItemEditor(kind, null);
+  b.querySelectorAll('[data-i]').forEach(x => x.onclick = () => openItemEditor(kind, Number(x.dataset.i)));
+  const move = (i, d) => { const l = curList(kind); [l[i], l[i + d]] = [l[i + d], l[i]]; commitList(kind, l); openListEditor(kind); };
+  b.querySelectorAll('[data-up]').forEach(x => x.onclick = () => move(Number(x.dataset.up), -1));
+  b.querySelectorAll('[data-down]').forEach(x => x.onclick = () => move(Number(x.dataset.down), 1));
+  if($('leReset')) $('leReset').onclick = () => {
+    if(!confirm(`Nulstil ${isMood ? 'humør' : 'symptomer'} til standardlisten? Dine egne bliver fjernet fra listen (men ikke fra din historik).`)) return;
+    commitList(kind, null); openListEditor(kind); toast('Standardlisten er gendannet');
+  };
+}
+
+function openItemEditor(kind, idx){
+  const isMood = kind === 'mood';
+  const list = curList(kind);
+  const isNew = idx == null;
+  const orig = isNew ? null : list[idx];
+  const it = isNew ? { name:'', icon: isMood ? '🙂' : '📍', group:'neutral', custom:true } : { ...orig };
+  const icons = isMood ? MOOD_ICONS : SYM_ICONS;
+  openSheet(isNew ? (isMood ? 'Nyt humør' : 'Nyt symptom') : (isMood ? 'Redigér humør' : 'Redigér symptom'), `
+    <button class="back-link" id="ieBack" type="button">‹ ${isMood ? 'Humør' : 'Symptomer'}</button>
+    <div class="icon-prev" id="iePrev">${esc(it.icon)}</div>
+    <span class="field-label">Navn</span>
+    <input class="input" id="ieName" maxlength="30" placeholder="${isMood ? 'fx Energisk' : 'fx Ledsmerter'}" value="${esc(it.name)}">
+    ${isMood ? `<span class="field-label">Gruppe <span style="text-transform:none;letter-spacing:0;font-weight:500">— bruges i graferne</span></span>
+    <div class="seg grp-seg" id="ieGroup">${Object.entries(GROUP_LBL).map(([g, l]) => `<button data-g="${g}" class="${it.group === g ? 'on' : ''}" type="button">${l}</button>`).join('')}</div>` : ''}
+    <span class="field-label">Ikon</span>
+    <div class="emoji-grid" id="ieIcons">${icons.map(e => `<button data-e="${esc(e)}" class="${e === it.icon ? 'on' : ''}" type="button">${e}</button>`).join('')}</div>
+    <span class="field-label">Eller brug din egen emoji</span>
+    <input class="input" id="ieOwn" maxlength="12" placeholder="Skriv eller indsæt en emoji" value="${icons.includes(it.icon) ? '' : esc(it.icon)}">
+    <div class="btns">
+      ${!isNew && it.custom && !it.hidden ? '<button class="btn danger" id="ieDel" type="button">Slet</button>' : ''}
+      ${!isNew && (!it.custom || it.hidden) ? `<button class="btn danger" id="ieHide" type="button">${it.hidden ? 'Vis igen' : 'Skjul'}</button>` : ''}
+      <button class="btn" id="ieSave" type="button">${isNew ? 'Tilføj' : 'Gem'}</button>
+    </div>`);
+  const b = $('sheetBody');
+  const setIcon = e => { it.icon = e; $('iePrev').textContent = e; b.querySelectorAll('#ieIcons button').forEach(x => x.classList.toggle('on', x.dataset.e === e)); };
+  b.querySelectorAll('#ieIcons button').forEach(x => x.onclick = () => { setIcon(x.dataset.e); $('ieOwn').value = ''; });
+  $('ieOwn').oninput = () => {
+    const v = $('ieOwn').value.trim();
+    if(!v) return;
+    const first = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter('da', { granularity:'grapheme' }).segment(v)][0].segment : [...v][0];
+    setIcon(first);
+  };
+  if(isMood) b.querySelectorAll('#ieGroup button').forEach(x => x.onclick = () => { it.group = x.dataset.g; b.querySelectorAll('#ieGroup button').forEach(y => y.classList.toggle('on', y === x)); });
+  $('ieBack').onclick = () => openListEditor(kind);
+
+  $('ieSave').onclick = async () => {
+    const name = $('ieName').value.trim().replace(/\s+/g, ' ');
+    if(!name){ toast('Skriv et navn'); $('ieName').focus(); return; }
+    if(list.some((x, i) => i !== idx && x.name.toLowerCase() === name.toLowerCase())){ toast(`"${name}" findes allerede`); return; }
+    const oldName = orig && orig.name;
+    it.name = name;
+    if(isNew){
+      if(isMood) it.key = 'c' + Date.now().toString(36);
+      list.push(it);
+    } else list[idx] = it;
+    commitList(kind, list);
+    // Omdøbt symptom: ret navnet i historikken, så graferne hænger sammen
+    if(!isMood && oldName && oldName !== name){
+      const recs = Object.values(state.days).filter(r => r.symptoms.includes(oldName))
+        .map(r => ({ ...r, symptoms: r.symptoms.map(x => x === oldName ? name : x) }));
+      if(recs.length) await saveMany(recs);
+    }
+    toast(isNew ? `${it.icon} ${name} tilføjet` : 'Gemt');
+    openListEditor(kind);
+  };
+  if($('ieHide')) $('ieHide').onclick = () => {
+    list[idx] = { ...orig, hidden: !orig.hidden }; commitList(kind, list);
+    toast(orig.hidden ? 'Vises igen' : 'Skjult — bliver i din historik'); openListEditor(kind);
+  };
+  if($('ieDel')) $('ieDel').onclick = () => {
+    if(isUsed(kind, orig)){
+      list[idx] = { ...orig, hidden: true }; commitList(kind, list);
+      toast('Skjult i stedet, da den bruges i din historik');
+    } else {
+      list.splice(idx, 1); commitList(kind, list); toast('Slettet');
+    }
+    openListEditor(kind);
+  };
+}
+
+
+/* =========================================================
+   Deling
+   ========================================================= */
+async function loadShares(){
+  if(!sb) return;
+  const { data, error } = await sb.rpc('cycle_shared_with_me');
+  if(!error) state.shares = data || [];
+}
+function setView(id){
+  if(!id || id === tgt()) return;
+  const sh = state.shares.find(x => x.owner_id === id);
+  state.target = sh ? id : null;
+  state.targetName = sh ? sh.display_name : '';
+  ls.set('cyklus-view-' + state.uid, sh ? id : state.uid);
+  state.days = {}; state.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); state.calMonth = null;
+  loadCache(); render(); refresh();
+  toast(sh ? `Viser ${genitive(sh.display_name)} cyklus` : 'Viser din egen cyklus');
+}
+async function openSharing(){
+  openSheet('Del min cyklus', '<p class="muted" style="margin-top:0">Henter…</p>');
+  const [fam, mine] = await Promise.all([
+    sb.rpc('cycle_family'),
+    sb.from('cycle_shares').select('viewer_email').eq('owner_id', state.uid)
+  ]);
+  if(fam.error || mine.error){ $('sheetBody').innerHTML = '<p class="muted">Kunne ikke hente — tjek forbindelsen.</p>'; return; }
+  const shared = new Set((mine.data || []).map(x => x.viewer_email));
+  $('sheetBody').innerHTML = `
+    <button class="back-link" id="shBack" type="button">‹ Indstillinger</button>
+    <p class="muted small" style="margin-top:0">Den du deler med kan se din kalender, forudsigelser, historik, symptomer, humør og noter — men kan ikke ændre noget. Du kan altid slå det fra igen.</p>
+    ${(fam.data || []).map(f => `<label class="menu-item" style="cursor:pointer"><span class="e">👤</span><span class="t">${esc(f.display_name)}<small>${shared.has(f.email) ? 'kan se din cyklus' : 'kan ikke se din cyklus'}</small></span><span class="switch"><input type="checkbox" data-email="${esc(f.email)}"${shared.has(f.email) ? ' checked' : ''}><span></span></span></label>`).join('') || '<p class="muted">Der er ingen andre i familien endnu.</p>'}`;
+  $('shBack').onclick = openSettings;
+  $('sheetBody').querySelectorAll('[data-email]').forEach(c => c.onchange = async () => {
+    c.disabled = true;
+    const email = c.dataset.email;
+    const res = c.checked
+      ? await sb.from('cycle_shares').upsert({ owner_id: state.uid, viewer_email: email }, { onConflict: 'owner_id,viewer_email' })
+      : await sb.from('cycle_shares').delete().eq('owner_id', state.uid).eq('viewer_email', email);
+    c.disabled = false;
+    if(res.error){ c.checked = !c.checked; toast('Det lykkedes ikke — prøv igen'); console.error(res.error); return; }
+    c.closest('.menu-item').querySelector('small').textContent = c.checked ? 'kan se din cyklus' : 'kan ikke se din cyklus';
+    toast(c.checked ? 'Delt' : 'Deling slået fra');
+  });
 }
 
 function exportCsv(){
   const rows = [['dato','blødning','smerter','humør','symptomer','temperatur','note']];
   for(const r of Object.values(state.days).sort((a,b) => a.day.localeCompare(b.day)))
-    rows.push([r.day, FLOW_NAMES[r.flow], PAIN[r.pain], r.mood, r.symptoms.join('; '), r.temperature ?? '', r.note]);
+    rows.push([r.day, FLOW_NAMES[r.flow], PAIN[r.pain], r.mood ? moodInfo(r.mood).name : '', r.symptoms.join('; '), r.temperature ?? '', r.note]);
   const csv = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `cyklus-${todayStr()}.csv`;
+  a.download = `cyklus-${ro() ? state.targetName.toLowerCase() + '-' : ''}${todayStr()}.csv`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
@@ -1227,12 +1484,23 @@ async function boot(session){
   loadCache(); render();
   const { data: name, error } = await sb.rpc('my_display_name');
   if(!error && !name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang. Appen er kun for familien.'); return; }
+  await loadShares();
+  // Hvem skal vises? Sidste valg, ellers den delte cyklus
+  const saved = ls.get('cyklus-view-' + state.uid, null);
+  let pick = state.shares.some(x => x.owner_id === saved) ? saved : saved === state.uid ? state.uid : null;
+  if(!pick && state.shares.length) pick = state.shares[0].owner_id; // fx Rune: åbner Lærkes cyklus
+  const sh = state.shares.find(x => x.owner_id === pick);
+  if(sh){ state.target = sh.owner_id; state.targetName = sh.display_name; state.days = {}; state.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); loadCache(); render(); }
   await refresh();
 }
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && booted){
     if(lastDay !== todayStr()){ lastDay = todayStr(); state.calMonth = null; }
-    refresh();
+    loadShares().then(() => {
+      // deling slået fra imens? så tilbage til egen
+      if(ro() && !state.shares.some(x => x.owner_id === state.target)){ state.target = null; state.targetName = ''; state.days = {}; loadCache(); render(); toast('Delingen er slået fra'); }
+      refresh();
+    });
   }
 });
 

@@ -5,7 +5,9 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 
 **Adgang:** kun e-mails i `allowed_users` (Rune og Lærke) kan bruge appen. Første gang: skriv e-mail + ny adgangskode og tryk "Opret konto", bekræft via mailen og log ind.
 
-**Data er private:** RLS kræver `user_id = auth.uid()` (og at e-mailen står i `allowed_users`), så andre i familien kan ikke se dine registreringer.
+**Data er private:** RLS kræver `user_id = auth.uid()` (og at e-mailen står i `allowed_users`), så andre i familien kan ikke se dine registreringer — medmindre du selv deler.
+
+**Deling:** Under Indstillinger → *Del min cyklus* kan man give et familiemedlem læseadgang (fx Lærke → Rune). Modtageren åbner automatisk den delte cyklus, kan se kalender, forudsigelser, historik, symptomer, humør og noter, men kan ikke registrere eller ændre noget (kun SELECT i RLS). Man kan skifte til sin egen cyklus under Indstillinger → *Vis cyklus for*.
 
 ## Funktioner
 - **Overblik:** cyklus-ring med dagens cyklusdag, fase (menstruation, follikelfase, frugtbar, ægløsning, lutealfase, forsinket) og nedtælling til næste menstruation (± usikkerhed)
@@ -19,6 +21,7 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
   - *Symptomer gennem cyklussen* — heatmap pr. symptom og cyklusdag med fasebånd (menstruation, follikel, ægløsning, luteal); tryk for detaljer
   - *Humør i hver fase* — fordeling af godt/lavt/neutralt/træt humør i hver af de 4 faser
   - *Dag for dag* — de seneste cyklusser side om side med blødning, symptomer og humør
+- **Egne symptomer og humør:** Indstillinger → Registrering. Tilføj egne med ikon (vælg fra listen eller brug enhver emoji), omdøb, skift ikon, sortér og skjul standardvalg. Humør placeres i en gruppe (godt/lavt/neutralt/træt), som graferne bruger. Omdøbte symptomer rettes også i historikken
 - Hurtig indtastning af tidligere menstruationer (startdato + antal dage)
 - Indstillinger: standard-cykluslængde, menstruationslængde og lutealfase (bruges indtil der er nok data), tema, CSV-eksport
 - **Push-påmindelser** (Indstillinger → Påmindelser): X dage før næste menstruation (1–7, standard 2), på den forventede dag, hvis den er forsinket (efter 3 og 7 dage) og når det frugtbare vindue starter. Valgfri diskret tekst på låseskærmen. Viser de kommende påmindelser + testbesked

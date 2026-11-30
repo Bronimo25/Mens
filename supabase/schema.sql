@@ -91,3 +91,45 @@ select cron.schedule('cyklus-push-daily', '5 7 * * *', $$
   );
 $$);
 select cron.schedule('cyklus-push-log-purge', '29 4 * * *', $$delete from public.cycle_push_log where sent_at < now() - interval '120 days'$$);
+
+-- ---------------------------------------------------------------------------
+-- Egne symptomer og humør (migration "cyklus_custom_lists"). null = standardlisten i appen.
+-- symptom_list: [{name, icon, hidden?, custom?}]   mood_list: [{key, name, icon, group, hidden?, custom?}]
+alter table public.cycle_settings
+  add column symptom_list jsonb,
+  add column mood_list jsonb;
+
+-- ---------------------------------------------------------------------------
+-- Deling (migrationer "cyklus_sharing" + "cyklus_sharing_fix"):
+-- ejeren (fx Lærke) giver et familiemedlem (fx Rune) LÆSEADGANG til sin cyklus. Kun ejeren kan slå det til/fra.
+create table public.cycle_shares (
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  viewer_email text not null,
+  created_at timestamptz not null default now(),
+  primary key (owner_id, viewer_email)
+);
+alter table public.cycle_shares enable row level security;
+revoke all on public.cycle_shares from anon;
+
+create function public.cycle_is_family_email(e text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from allowed_users where email = e);
+$$;
+create policy "owner manages cycle_shares" on public.cycle_shares for all to authenticated
+  using (owner_id = (select auth.uid()) and public.is_allowed_user())
+  with check (owner_id = (select auth.uid()) and public.is_allowed_user()
+              and public.cycle_is_family_email(viewer_email)
+              and viewer_email <> (select auth.jwt() ->> 'email'));
+create policy "viewer sees cycle_shares" on public.cycle_shares for select to authenticated
+  using (viewer_email = (select auth.jwt() ->> 'email') and public.is_allowed_user());
+
+create function public.cycle_is_shared_with_me(owner uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_allowed_user() and exists (
+    select 1 from cycle_shares s where s.owner_id = owner and s.viewer_email = auth.jwt() ->> 'email');
+$$;
+-- kun SELECT — modtageren kan aldrig ændre eller slette
+create policy "shared read cycle_days" on public.cycle_days for select to authenticated using (public.cycle_is_shared_with_me(user_id));
+create policy "shared read cycle_settings" on public.cycle_settings for select to authenticated using (public.cycle_is_shared_with_me(user_id));
+
+-- cycle_family(): familien undtagen mig (til "Del med …")   cycle_shared_with_me(): hvem har delt med mig (id + navn)
+-- Begge security definer, kun for allowed users. Se migrationen for fuld definition.
+-- Alle funktioner: revoke execute from anon, public; grant execute to authenticated.
