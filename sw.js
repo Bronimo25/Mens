@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyklus-v1';
+const CACHE_NAME = 'cyklus-v2';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -33,5 +33,28 @@ self.addEventListener('fetch', event => {
         return response;
       })
       .catch(() => caches.match(event.request).then(cached => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)))
+  );
+});
+
+// ---------- Push-påmindelser ----------
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(d.title || 'Cyklus', {
+    body: d.body || '',
+    icon: 'icons/icon-192.png',
+    tag: d.tag || 'cyklus',
+    data: { url: d.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) { if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus(); }
+      return self.clients.openWindow(target);
+    })
   );
 });

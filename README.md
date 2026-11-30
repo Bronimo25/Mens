@@ -14,6 +14,7 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 - **Historik:** gns. cykluslængde og menstruationslængde, variation/regelmæssighed, søjle pr. cyklus med anslået ægløsning, "typisk menstruation" (blødning og smerte pr. dag) og hyppigste symptomer
 - Hurtig indtastning af tidligere menstruationer (startdato + antal dage)
 - Indstillinger: standard-cykluslængde, menstruationslængde og lutealfase (bruges indtil der er nok data), tema, CSV-eksport
+- **Push-påmindelser** (Indstillinger → Påmindelser): X dage før næste menstruation (1–7, standard 2), på den forventede dag, hvis den er forsinket (efter 3 og 7 dage) og når det frugtbare vindue starter. Valgfri diskret tekst på låseskærmen. Viser de kommende påmindelser + testbesked
 - Lys/mørk tilstand, kan installeres på hjemmeskærmen (PWA), viser gemte data offline
 
 ## Sådan beregnes forudsigelsen
@@ -24,5 +25,10 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 
 Estimater — ikke prævention.
 
+## Påmindelser — sådan virker det
+pg_cron (`cyklus-push-daily`, kl. 07:05 UTC) kalder edge-funktionen `cyklus-push` med en hemmelig nøgle fra `cycle_push_cron`.
+Funktionen beregner forudsigelsen på serveren (samme algoritme som appen) for hver bruger med tilmeldte telefoner og sender
+dagens påmindelser. `cycle_push_log` sikrer, at hver påmindelse kun sendes én gang. VAPID-nøglerne deles med Indkøb.
+
 ## Database
-Se `supabase/schema.sql`.
+Se `supabase/schema.sql` og `supabase/functions/cyklus-push`.

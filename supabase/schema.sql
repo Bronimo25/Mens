@@ -38,3 +38,56 @@ create policy "own rows cycle_settings" on public.cycle_settings for all to auth
   with check (user_id = (select auth.uid()) and public.is_allowed_user());
 
 revoke all on public.cycle_days, public.cycle_settings from anon;
+
+-- ---------------------------------------------------------------------------
+-- Push-påmindelser (migration "cyklus_push"). Se også supabase/functions/cyklus-push (verify_jwt = false;
+-- funktionen tjekker selv cron-nøgle eller brugerens JWT).
+create table public.cycle_push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+create index cycle_push_subscriptions_user_idx on public.cycle_push_subscriptions(user_id);
+alter table public.cycle_push_subscriptions enable row level security;
+create policy "own rows cycle_push_subscriptions" on public.cycle_push_subscriptions for all to authenticated
+  using (user_id = (select auth.uid()) and public.is_allowed_user())
+  with check (user_id = (select auth.uid()) and public.is_allowed_user());
+
+alter table public.cycle_settings
+  add column remind_days_before smallint not null default 2 check (remind_days_before between 0 and 7), -- 0 = fra
+  add column remind_on_day boolean not null default true,
+  add column remind_late boolean not null default true,
+  add column remind_fertile boolean not null default false,
+  add column remind_discreet boolean not null default false;
+
+-- Sendte påmindelser (hver sendes kun én gang). Kun service role.
+create table public.cycle_push_log (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null,
+  ref_date date not null,
+  sent_at timestamptz not null default now(),
+  primary key (user_id, kind, ref_date)
+);
+alter table public.cycle_push_log enable row level security;
+
+-- Hemmelig nøgle som cron sender med. Kun service role.
+create table public.cycle_push_cron (id int primary key check (id = 1), key text not null);
+alter table public.cycle_push_cron enable row level security;
+insert into public.cycle_push_cron values (1, encode(extensions.gen_random_bytes(24), 'hex'));
+
+revoke all on public.cycle_push_log, public.cycle_push_cron from anon, authenticated;
+revoke all on public.cycle_push_subscriptions from anon;
+
+select cron.schedule('cyklus-push-daily', '5 7 * * *', $$
+  select net.http_post(
+    url := 'https://vydqkefzithnugprzreo.supabase.co/functions/v1/cyklus-push',
+    body := '{"action":"daily"}'::jsonb,
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-key',(select key from public.cycle_push_cron where id = 1)),
+    timeout_milliseconds := 60000
+  );
+$$);
+select cron.schedule('cyklus-push-log-purge', '29 4 * * *', $$delete from public.cycle_push_log where sent_at < now() - interval '120 days'$$);
