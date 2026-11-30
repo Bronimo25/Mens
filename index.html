@@ -152,6 +152,43 @@
   .cyc .bar.cur{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px);}
   .cyc .len{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;}
   .avg-line{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dashed var(--muted);opacity:.6;}
+  /* humør-farver: valideret kategorisk palette (fast rækkefølge), lys/mørk */
+  :root{ --m-good:#257de0; --m-low:#f47230; --m-neutral:#00b894; --m-tired:#f2a600; }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --m-good:#338ced; --m-low:#e76624; --m-neutral:#00a888; --m-tired:#d28e05; } }
+  :root[data-theme="dark"]{ --m-good:#338ced; --m-low:#e76624; --m-neutral:#00a888; --m-tired:#d28e05; }
+  .sub-h{font-size:.82rem;color:var(--muted);margin:-.35rem 0 .8rem;line-height:1.4;}
+  .phase-strip{display:grid;gap:2px;margin-bottom:.35rem;}
+  .phase-strip span{height:18px;border-radius:4px;font-size:.62rem;font-weight:700;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;letter-spacing:.02em;}
+  .ph-mens{background:var(--rose-soft);color:var(--rose);} .ph-foll{background:var(--line);color:var(--muted);}
+  .ph-ovu{background:var(--fert-soft);color:var(--fert);} .ph-lut{background:var(--lut-soft);color:var(--lut);}
+  .hm-row{margin-top:.55rem;}
+  .hm-lbl{display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;margin-bottom:.2rem;}
+  .hm-lbl b{font-weight:600;}
+  .hm-lbl span{color:var(--muted);font-size:.74rem;text-align:right;}
+  .hm{display:grid;gap:2px;}
+  .hm i{height:16px;border-radius:3px;display:block;}
+  .hm-axis{display:grid;gap:2px;margin-top:.3rem;font-size:.66rem;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .scale{display:flex;align-items:center;gap:.4rem;font-size:.74rem;color:var(--muted);margin-top:.7rem;}
+  .scale i{display:inline-block;width:16px;height:12px;border-radius:3px;}
+  .mood-row{margin-top:.75rem;}
+  .mood-row .mtop{display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.25rem;}
+  .mood-row .mtop span{color:var(--muted);font-size:.74rem;}
+  .mbar{display:flex;gap:2px;height:22px;}
+  .mbar i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:.68rem;font-weight:700;color:#fff;min-width:3px;}
+  .mbar i:first-child{border-radius:6px 0 0 6px;} .mbar i:last-child{border-radius:0 6px 6px 0;} .mbar i:only-child{border-radius:6px;}
+  .mbar i.tired{color:#0b0b0b;}
+  .mood-row .most{font-size:.74rem;color:var(--muted);margin-top:.2rem;}
+  .dd{display:grid;grid-template-columns:3.6rem 1fr;gap:.25rem .4rem;align-items:center;}
+  .dd .lbl{font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .dd .cells{display:grid;gap:1.5px;}
+  .dd .cells i{aspect-ratio:1/1.35;border-radius:2px;background:color-mix(in srgb, var(--line) 70%, var(--bg-alt));position:relative;display:block;}
+  .dd .cells i.s::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--ink);}
+  .dd .cells i.ml{box-shadow:inset 0 -3px 0 var(--m-low);} .dd .cells i.mg{box-shadow:inset 0 -3px 0 var(--m-good);}
+  .tip{position:fixed;z-index:90;background:var(--ink);color:var(--bg);font-size:.78rem;line-height:1.35;padding:.45rem .6rem;border-radius:9px;max-width:230px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:0;transition:opacity .12s;}
+  .tip.show{opacity:1;}
+  .insights{margin:0;padding:0;list-style:none;font-size:.86rem;line-height:1.45;}
+  .insights li{display:flex;gap:.55rem;padding:.4rem 0;border-top:1px solid var(--line);}
+  .insights li:first-child{border-top:none;padding-top:0;}
   .sym-row{display:grid;grid-template-columns:8rem 1fr 2rem;gap:.5rem;align-items:center;font-size:.85rem;margin-bottom:.4rem;}
   .sym-row .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;}
   .sym-row .bar i{display:block;height:100%;background:var(--lut);border-radius:99px;}
@@ -289,6 +326,7 @@
   <div class="sheet-body" id="sheetBody"></div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="tip" id="tip" role="tooltip"></div>
 
 <script>
 'use strict';
@@ -709,11 +747,6 @@ function renderHist(A){
     </div>`;
   }).join('');
 
-  // Symptomer seneste 6 mdr
-  const counts = {};
-  for(const r of Object.values(state.days)) if(dn(r.day) > T - 183) for(const s of r.symptoms) counts[s] = (counts[s] || 0) + 1;
-  const top = Object.entries(counts).sort((a,b) => b[1] - a[1]).slice(0, 6);
-  const topMax = top.length ? top[0][1] : 1;
 
   // Gns. smerte og blødning på hver menstruationsdag (dag 1..7)
   const byDay = Array.from({ length: 7 }, () => ({ f:0, n:0, p:0 }));
@@ -744,11 +777,175 @@ function renderHist(A){
       <div class="legend"><span><span class="dot rose"></span>Menstruation</span><span><span class="dot" style="background:var(--fert);border-radius:2px;width:4px"></span>Anslået ægløsning</span><span><span class="dot" style="background:var(--line)"></span>Resten af cyklus</span></div>
     </div>
     ${flowChart}
-    ${top.length ? `<div class="card"><h2>Hyppigste symptomer<span class="r small">seneste 6 mdr.</span></h2>
-      ${top.map(([s, n]) => `<div class="sym-row"><span>${esc(s)}</span><span class="bar"><i style="width:${(n / topMax * 100).toFixed(0)}%"></i></span><span class="n">${n}</span></div>`).join('')}</div>` : ''}
+    ${bodyMoodHtml(A)}
     <div style="text-align:center;margin-top:1rem"><button class="btn secondary" id="addPastBtn3" type="button" style="max-width:320px;width:100%">+ Tilføj tidligere menstruation</button></div>`;
   $('addPastBtn3').onclick = openAddPeriod;
 }
+
+
+/* ---------- Krop & humør (Historik) ---------- */
+const MOOD_GROUP = { glad:'good', rolig:'good', neutral:'neutral', træt:'tired', ked:'low', irritabel:'low', angst:'low' };
+// fast rækkefølge = valideret rækkefølge i paletten
+const MOOD_GROUPS = [['good','😊 Godt','--m-good'],['low','😔 Lavt','--m-low'],['neutral','😐 Neutralt','--m-neutral'],['tired','😴 Træt','--m-tired']];
+const PHASES = [['mens','Menstruation','Mens.'],['foll','Follikelfase','Follikel'],['ovu','Ægløsning','Ægl.'],['lut','Lutealfase','Luteal']];
+const PH_IN = { mens:'menstruationen', foll:'follikelfasen', ovu:'dagene omkring ægløsning', lut:'lutealfasen' }; // bruges efter "i"
+function phaseOfCd(cd, len, perLen, luteal){
+  const ov = len - luteal + 1;
+  if(cd <= perLen) return 'mens';
+  if(cd >= ov - 2 && cd <= ov + 1) return 'ovu';
+  if(cd < ov - 2) return 'foll';
+  return 'lut';
+}
+function bodyMoodHtml(A){
+  const T = todayN();
+  const cyc = A.cycles.slice(-6).map(c => ({ ...c, cover: c.length || (T - c.start + 1), len: c.length || A.avgLen }));
+  if(!cyc.length) return '';
+  const L = Math.max(21, Math.min(35, A.avgLen));
+  const rec = (c, cd) => state.days[ds(c.start + cd - 1)];
+
+  // ---- 1) Symptomer gennem cyklussen (heatmap) ----
+  const totals = {};
+  let painAny = 0;
+  for(const c of cyc) for(let cd = 1; cd <= Math.min(c.cover, L); cd++){
+    const r = rec(c, cd); if(!r) continue;
+    for(const s of r.symptoms) totals[s] = (totals[s] || 0) + 1;
+    if(r.pain) painAny++;
+  }
+  const symRows = Object.entries(totals).sort((a,b) => b[1] - a[1]).slice(0, 7).map(([s]) => s);
+  const rowsDef = [...(painAny ? [['__pain', 'Smerter']] : []), ...symRows.map(s => [s, s])];
+  const cols = `grid-template-columns:repeat(${L},1fr)`;
+  const insights = [];
+  let heat = '';
+  if(rowsDef.length){
+    const strip = Array.from({ length: L }, (_, i) => phaseOfCd(i + 1, A.avgLen, A.avgPer, A.luteal));
+    // fasebånd: slå ens nabodage sammen
+    let stripHtml = '', i0 = 0;
+    for(let i = 1; i <= L; i++) if(i === L || strip[i] !== strip[i0]){
+      const ph = PHASES.find(p => p[0] === strip[i0]);
+      const w = i - i0;
+      stripHtml += `<span class="ph-${ph[0]}" style="grid-column:${i0 + 1}/span ${w}">${w >= 4 ? ph[2] : ''}</span>`;
+      i0 = i;
+    }
+    const rowsHtml = rowsDef.map(([key, label]) => {
+      const vals = [];
+      for(let cd = 1; cd <= L; cd++){
+        let n = 0, hit = 0;
+        for(const c of cyc){ if(cd > c.cover) continue; n++; const r = rec(c, cd); if(r && (key === '__pain' ? r.pain > 0 : r.symptoms.includes(key))) hit++; }
+        vals.push({ n, hit, v: n ? hit / n : 0 });
+      }
+      const max = Math.max(...vals.map(x => x.v));
+      // typisk periode: sammenhængende dage omkring toppen med mindst halvdelen af top-værdien
+      let peak = '';
+      if(max > 0){
+        const im = vals.findIndex(x => x.v === max);
+        let a = im, b = im;
+        while(a > 0 && vals[a - 1].v >= max / 2) a--;
+        while(b < L - 1 && vals[b + 1].v >= max / 2) b++;
+        const ph = strip[im];
+        peak = a === b ? `dag ${a + 1}` : `dag ${a + 1}–${b + 1}`;
+        if(insights.length < 4 && vals.reduce((s, x) => s + x.hit, 0) >= 2)
+          insights.push(`<li><span>${key === '__pain' ? '⚡' : '•'}</span><span><b>${esc(label)}</b> kommer typisk på ${peak}, i ${PH_IN[ph]}${max >= .5 ? ` (i ${Math.round(max * 100)} % af cyklusserne)` : ''}.</span></li>`);
+      }
+      const cells = vals.map((x, i) => {
+        const bg = !x.n ? 'transparent' : x.hit ? `color-mix(in srgb, var(--lut) ${Math.round(30 + 70 * x.v)}%, var(--bg-alt))` : 'color-mix(in srgb, var(--line) 60%, var(--bg-alt))';
+        return `<i style="background:${bg}" data-tip="${esc(label)} · cyklusdag ${i + 1}<br>${x.n ? `${x.hit} af ${x.n} cyklusser` : 'ingen data'}"></i>`;
+      }).join('');
+      return `<div class="hm-row"><div class="hm-lbl"><b>${esc(label)}</b><span>${peak ? 'oftest ' + peak : ''}</span></div><div class="hm" style="${cols}">${cells}</div></div>`;
+    }).join('');
+    const ticks = Array.from({ length: L }, (_, i) => `<span style="text-align:center">${[1,7,14,21,28,35].includes(i + 1) ? i + 1 : ''}</span>`).join('');
+    heat = `<div class="card"><h2>Symptomer gennem cyklussen<span class="r small">${plural(cyc.length, 'cyklus', 'cyklusser')}</span></h2>
+      <p class="sub-h">Hver rude er en dag i cyklussen. Jo mørkere, jo oftere har du haft symptomet den dag. Tryk på en rude for detaljer.</p>
+      <div class="phase-strip" style="${cols}">${stripHtml}</div>
+      ${rowsHtml}
+      <div class="hm-axis" style="${cols}">${ticks}</div>
+      <div class="scale">Sjældent <i style="background:color-mix(in srgb, var(--lut) 30%, var(--bg-alt))"></i><i style="background:color-mix(in srgb, var(--lut) 65%, var(--bg-alt))"></i><i style="background:var(--lut)"></i> Hver gang<span style="margin-left:auto">cyklusdag →</span></div>
+    </div>`;
+  }
+
+  // ---- 2) Humør i hver fase (100 % stablede søjler) ----
+  const byPh = Object.fromEntries(PHASES.map(p => [p[0], { tot:0, g:{}, m:{} }]));
+  for(const c of cyc) for(let cd = 1; cd <= c.cover; cd++){
+    const r = rec(c, cd); if(!r || !r.mood) continue;
+    const ph = byPh[phaseOfCd(cd, c.len, c.periodLen, A.luteal)];
+    const g = MOOD_GROUP[r.mood] || 'neutral';
+    ph.tot++; ph.g[g] = (ph.g[g] || 0) + 1; ph.m[r.mood] = (ph.m[r.mood] || 0) + 1;
+  }
+  const moodTotal = Object.values(byPh).reduce((s, p) => s + p.tot, 0);
+  let mood = '';
+  if(moodTotal){
+    const rowsHtml = PHASES.map(([k, name]) => {
+      const p = byPh[k];
+      if(!p.tot) return `<div class="mood-row"><div class="mtop">${name}<span>ingen registreringer</span></div><div class="mbar"><i style="flex:1;background:var(--line);border-radius:6px"></i></div></div>`;
+      const segs = MOOD_GROUPS.filter(([g]) => p.g[g]).map(([g, lbl, v]) => {
+        const pct = Math.round(p.g[g] / p.tot * 100);
+        return `<i class="${g}" style="flex:${p.g[g]};background:var(${v})" data-tip="${name}: ${lbl}<br>${p.g[g]} af ${p.tot} dage (${pct} %)">${pct >= 14 ? pct + '%' : ''}</i>`;
+      }).join('');
+      const [topMood, topN] = Object.entries(p.m).sort((a,b) => b[1] - a[1])[0];
+      const topLbl = (MOODS.find(m => m[0] === topMood) || ['', topMood])[1];
+      return `<div class="mood-row"><div class="mtop">${name}<span>${plural(p.tot, 'dag', 'dage')}</span></div><div class="mbar">${segs}</div><div class="most">Oftest: ${esc(topLbl)} (${Math.round(topN / p.tot * 100)} %)</div></div>`;
+    }).join('');
+    // indsigt: hvor er humøret lavest/bedst
+    const share = (k, g) => byPh[k].tot >= 3 ? (byPh[k].g[g] || 0) / byPh[k].tot : null;
+    const lowRank = PHASES.map(([k]) => [k, share(k, 'low')]).filter(x => x[1] != null).sort((a,b) => b[1] - a[1]);
+    if(lowRank.length >= 2 && lowRank[0][1] >= .25 && lowRank[0][1] - lowRank[lowRank.length - 1][1] >= .15)
+      insights.push(`<li><span>😔</span><span>Dit humør er oftest <b>lavt i ${PH_IN[lowRank[0][0]]}</b> (${Math.round(lowRank[0][1] * 100)} % af dagene).</span></li>`);
+    const goodRank = PHASES.map(([k]) => [k, share(k, 'good')]).filter(x => x[1] != null).sort((a,b) => b[1] - a[1]);
+    if(goodRank.length >= 2 && goodRank[0][1] >= .3)
+      insights.push(`<li><span>😊</span><span>Du har det oftest <b>godt i ${PH_IN[goodRank[0][0]]}</b> (${Math.round(goodRank[0][1] * 100)} % af dagene).</span></li>`);
+    mood = `<div class="card"><h2>Humør i hver fase<span class="r small">${plural(moodTotal, 'dag', 'dage')} med humør</span></h2>
+      <div class="legend" style="margin:0 0 .2rem">${MOOD_GROUPS.map(([g, l, v]) => `<span><span class="dot" style="background:var(${v})"></span>${l}</span>`).join('')}</div>
+      ${rowsHtml}
+      <p class="note" style="margin-top:.7rem">Godt = glad/rolig · Lavt = ked af det/irritabel/urolig</p>
+    </div>`;
+  }
+
+  // ---- 3) Dag for dag (cyklusser side om side) ----
+  const maxLen = Math.min(40, Math.max(...cyc.map(c => c.cover)));
+  const ddCols = `grid-template-columns:repeat(${maxLen},1fr)`;
+  const ddRows = cyc.slice().reverse().map(c => {
+    const cells = Array.from({ length: maxLen }, (_, i) => {
+      const cd = i + 1;
+      if(cd > c.cover) return '<i style="background:transparent"></i>';
+      const n = c.start + i, r = state.days[ds(n)];
+      if(!r) return `<i data-tip="${esc(fmtShort(n))} · dag ${cd}<br>intet registreret"></i>`;
+      const g = MOOD_GROUP[r.mood];
+      const cls = [(r.symptoms.length || r.pain) ? 's' : '', g === 'low' ? 'ml' : g === 'good' ? 'mg' : ''].join(' ');
+      const bg = r.flow ? `var(--f${r.flow})` : '';
+      const tip = [`${fmtShort(n)} · dag ${cd}`, r.flow ? FLOW_NAMES[r.flow] : '', r.pain ? `Smerter: ${PAIN[r.pain].toLowerCase()}` : '', r.symptoms.join(', '), r.mood ? (MOODS.find(m => m[0] === r.mood) || ['', r.mood])[1] : ''].filter(Boolean).map(esc).join('<br>');
+      return `<i class="${cls}" style="${bg ? 'background:' + bg : ''}" data-tip="${tip}"></i>`;
+    }).join('');
+    return `<span class="lbl">${fmtShort(c.start)}</span><div class="cells" style="${ddCols}">${cells}</div>`;
+  }).join('');
+  const dd = `<div class="card"><h2>Dag for dag<span class="r small">cyklusser side om side</span></h2>
+    <p class="sub-h">Hver række er en cyklus, startende på dag 1. Så kan du se, om mønstrene gentager sig.</p>
+    <div class="dd">${ddRows}<span></span><div class="hm-axis" style="${ddCols};margin-top:.1rem">${Array.from({ length: maxLen }, (_, i) => `<span style="text-align:center">${[1,7,14,21,28,35].includes(i + 1) ? i + 1 : ''}</span>`).join('')}</div></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--f3);border-radius:2px"></span>Blødning</span>
+      <span><span class="dot" style="background:var(--ink);opacity:.8;width:5px;height:5px"></span>Symptomer/smerter</span>
+      <span><span class="dot" style="background:var(--m-good);border-radius:1px;height:4px;width:12px"></span>Godt humør</span>
+      <span><span class="dot" style="background:var(--m-low);border-radius:1px;height:4px;width:12px"></span>Lavt humør</span>
+    </div></div>`;
+
+  const ins = insights.length ? `<div class="card"><h2>Det ser vi i dine data</h2><ul class="insights">${insights.join('')}</ul></div>` : '';
+  const none = !heat && !mood ? `<div class="card"><h2>Symptomer & humør</h2><p class="muted small" style="margin:0">Registrér symptomer og humør (tryk på + eller på en dag i kalenderen), så viser appen her dine mønstre gennem cyklussen.</p></div>` : '';
+  return ins + heat + mood + dd + none;
+}
+
+// Tooltip til grafer: hover på computer, tryk på telefon
+(() => {
+  const tip = $('tip'); let cur = null;
+  const show = el => {
+    cur = el; tip.innerHTML = el.dataset.tip; tip.classList.add('show');
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
+    let y = r.top - h - 8; if(y < 8) y = r.bottom + 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  };
+  const hide = () => { cur = null; tip.classList.remove('show'); };
+  document.addEventListener('pointerover', e => { if(e.pointerType !== 'mouse') return; const el = e.target.closest('[data-tip]'); el ? show(el) : hide(); });
+  document.addEventListener('click', e => { const el = e.target.closest('[data-tip]'); if(el) show(el); else hide(); });
+  window.addEventListener('scroll', hide, { passive: true });
+})();
 
 /* =========================================================
    Sheets

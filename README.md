@@ -14,6 +14,11 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 - **Dagsregistrering:** blødning, smerter, humør, symptomer, temperatur og note
 - **Kalender:** registreret blødning (farvet efter styrke), forventede menstruationer (stiplet), frugtbart vindue og ægløsning, prik ved noter/symptomer, swipe mellem måneder
 - **Historik:** gns. cykluslængde og menstruationslængde, variation/regelmæssighed, søjle pr. cyklus med anslået ægløsning, "typisk menstruation" (blødning og smerte pr. dag) og hyppigste symptomer
+- **Symptomer & humør (Historik):**
+  - *Det ser vi i dine data* — automatiske indsigter, fx "Hovedpine kommer typisk på dag 25–27, i lutealfasen"
+  - *Symptomer gennem cyklussen* — heatmap pr. symptom og cyklusdag med fasebånd (menstruation, follikel, ægløsning, luteal); tryk for detaljer
+  - *Humør i hver fase* — fordeling af godt/lavt/neutralt/træt humør i hver af de 4 faser
+  - *Dag for dag* — de seneste cyklusser side om side med blødning, symptomer og humør
 - Hurtig indtastning af tidligere menstruationer (startdato + antal dage)
 - Indstillinger: standard-cykluslængde, menstruationslængde og lutealfase (bruges indtil der er nok data), tema, CSV-eksport
 - **Push-påmindelser** (Indstillinger → Påmindelser): X dage før næste menstruation (1–7, standard 2), på den forventede dag, hvis den er forsinket (efter 3 og 7 dage) og når det frugtbare vindue starter. Valgfri diskret tekst på låseskærmen. Viser de kommende påmindelser + testbesked
