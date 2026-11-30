@@ -3,6 +3,8 @@
 Privat menstruationskalender — [cyklus.bronimo.dk](https://cyklus.bronimo.dk). Samme opsætning som Indkøb og budgetoverblik: én `index.html` (ingen build),
 klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `cycle_*`), login med samme konto.
 
+**Adgang:** kun e-mails i `allowed_users` (Rune og Lærke) kan bruge appen. Første gang: skriv e-mail + ny adgangskode og tryk "Opret konto", bekræft via mailen og log ind.
+
 **Data er private:** RLS kræver `user_id = auth.uid()` (og at e-mailen står i `allowed_users`), så andre i familien kan ikke se dine registreringer.
 
 ## Funktioner

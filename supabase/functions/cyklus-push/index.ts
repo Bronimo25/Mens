@@ -118,7 +118,11 @@ async function daily() {
 async function userFromReq(req: Request) {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const { data } = await db.auth.getUser(token);
-  return data?.user?.id || null;
+  const u = data?.user;
+  if (!u?.email) return null;
+  // Kun familiens konti (samme liste som RLS bruger)
+  const { data: ok } = await db.from("allowed_users").select("email").eq("email", u.email).maybeSingle();
+  return ok ? u.id : null;
 }
 
 Deno.serve(async (req) => {

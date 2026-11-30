@@ -242,7 +242,7 @@
   <div class="auth-card" id="loginCard">
     <svg class="auth-logo" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/><path d="M32 6 A26 26 0 0 1 56.7 24" fill="none" stroke="var(--rose)" stroke-width="7" stroke-linecap="round"/><path d="M32 22c-4 5-7 9-7 13a7 7 0 0 0 14 0c0-4-3-8-7-13z" fill="var(--rose)"/></svg>
     <h1>Cyklus</h1>
-    <p>Din private menstruationskalender. Log ind med samme konto som budget og indkøb.</p>
+    <p>Din private menstruationskalender. Log ind med samme konto som budget og indkøb. Første gang? Skriv din e-mail og en ny adgangskode og tryk "Opret konto".</p>
     <input class="input" id="authEmail" type="email" placeholder="E-mail" autocomplete="username">
     <input class="input" id="authPassword" type="password" placeholder="Adgangskode" autocomplete="current-password">
     <button class="btn" id="authLoginBtn" type="button" style="width:100%">Log ind</button>
@@ -1029,7 +1029,7 @@ async function boot(session){
   if(booted) return; booted = true;
   loadCache(); render();
   const { data: name, error } = await sb.rpc('my_display_name');
-  if(!error && !name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang endnu.'); return; }
+  if(!error && !name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang. Appen er kun for familien.'); return; }
   await refresh();
 }
 document.addEventListener('visibilitychange', () => {
@@ -1078,8 +1078,8 @@ if(!window.supabase || typeof window.supabase.createClient !== 'function'){
     const email = $('authEmail').value.trim(), password = $('authPassword').value;
     if(!email || password.length < 6){ $('authError').textContent = 'Skriv e-mail og en adgangskode på mindst 6 tegn.'; return; }
     $('authError').textContent = 'Opretter konto…';
-    const { error } = await sb.auth.signUp({ email, password });
-    $('authError').textContent = error ? error.message : 'Konto oprettet — tjek din mail og log så ind.';
+    const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+    $('authError').textContent = error ? (/registered/i.test(error.message) ? 'Der findes allerede en konto med den e-mail — log ind i stedet.' : error.message) : 'Konto oprettet — tryk på linket i mailen (tjek også spam) og log så ind her.';
   };
   $('recoverySaveBtn').onclick = async () => {
     const p1 = $('newPassword').value, p2 = $('newPassword2').value, el = $('recoveryError');
