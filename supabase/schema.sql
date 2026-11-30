@@ -112,7 +112,7 @@ alter table public.cycle_shares enable row level security;
 revoke all on public.cycle_shares from anon;
 
 create function public.cycle_is_family_email(e text) returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from allowed_users where email = e);
+  select public.is_allowed_user() and exists (select 1 from allowed_users where email = e); -- kun for familien (migration "cyklus_family_email_guard")
 $$;
 create policy "owner manages cycle_shares" on public.cycle_shares for all to authenticated
   using (owner_id = (select auth.uid()) and public.is_allowed_user())
