@@ -119,6 +119,27 @@
 
   /* ---------- Uge-strip ---------- */
   .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem;}
+  .fc{display:grid;grid-template-columns:repeat(7,1fr);gap:.2rem;}
+  .fc-d{border:none;background:none;padding:.35rem 0 .3rem;display:flex;flex-direction:column;align-items:center;gap:.3rem;border-radius:12px;min-width:0;}
+  .fc-d:active{background:color-mix(in srgb, var(--line) 60%, transparent);}
+  .fc-wd{font-size:.66rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;}
+  .fc .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:.82rem;font-weight:600;color:var(--ink);border:2px solid transparent;}
+  .fc-e{font-size:1.45rem;line-height:1;height:1.5rem;display:grid;place-items:center;}
+  .fc-e.na{font-size:.9rem;color:var(--muted);}
+  .fc-bar{display:flex;gap:1px;width:78%;height:6px;border-radius:3px;overflow:hidden;background:var(--line);}
+  .fc-bar i{display:block;height:100%;}
+  .fc-conf{font-size:.5rem;letter-spacing:1.5px;color:var(--muted);line-height:1;height:.6rem;}
+  .fc-conf.ok{color:var(--fert);font-size:.62rem;letter-spacing:0;font-weight:700;}
+  .fc-sym{font-size:.74rem;line-height:1;min-height:.8rem;white-space:nowrap;}
+  .fc-sum{font-size:.88rem;line-height:1.5;margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--line);}
+  .fc-empty{font-size:.86rem;line-height:1.5;color:var(--muted);}
+  .fc-prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:.6rem;}
+  .fc-prog i{display:block;height:100%;background:var(--fert);border-radius:99px;}
+  .prob-row{display:grid;grid-template-columns:6.8rem 1fr 2.6rem;gap:.5rem;align-items:center;font-size:.88rem;margin-bottom:.45rem;}
+  .prob-row .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;}
+  .prob-row .bar i{display:block;height:100%;border-radius:99px;}
+  .prob-row .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);}
+  .c .fm{position:absolute;top:-3px;right:-1px;font-size:.62rem;line-height:1;opacity:.8;pointer-events:none;}
   .strip .d{display:flex;flex-direction:column;align-items:center;gap:.25rem;font-size:.7rem;color:var(--muted);font-weight:600;}
   .strip .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:.9rem;font-weight:600;color:var(--ink);border:2px solid transparent;}
 
@@ -671,12 +692,6 @@ function renderHome(A){
   else if(A.daysUntil === 1) banner = `<div class="big">Næste menstruation ventes <em>i morgen</em></div><div class="muted small">${cap(fmtLong(A.next))}</div>`;
   else banner = `<div class="big">Næste menstruation om <em>${A.daysUntil} dage</em></div><div class="muted small">Ca. ${fmtLong(A.next)} · ±${A.sd != null ? Math.max(1, Math.round(A.sd)) : 3} dage</div>`;
 
-  // uge-strip: 3 dage tilbage + i dag + 3 frem
-  let strip = '';
-  for(let n = T - 3; n <= T + 3; n++){
-    const k = dayKind(n, A);
-    strip += `<button class="d" data-open="${ds(n)}" type="button" style="border:none;background:none;padding:0">${WD_S[(dObj(n).getUTCDay() + 6) % 7]}<span class="n ${k.cls}" style="${n === T ? 'box-shadow:0 0 0 2px var(--ink);' : ''}">${dObj(n).getUTCDate()}</span></button>`;
-  }
 
   const ovTxt = A.ovDay === T ? 'I dag' : fmtShort(A.ovDay);
   const ovSub = A.ovDay > T ? `om ${plural(A.ovDay - T, 'dag', 'dage')}` : A.ovDay === T ? 'anslået' : 'passeret';
@@ -697,7 +712,7 @@ function renderHome(A){
       <div class="stat"><div class="k"><span class="dot fert"></span>Ægløsning</div><div class="v">${ovTxt}</div><div class="s">${ovSub}</div></div>
       <div class="stat"><div class="k"><span class="dot" style="background:color-mix(in srgb, var(--fert) 40%, var(--bg-alt))"></span>Frugtbar</div><div class="v" style="font-size:.92rem;white-space:nowrap">${fertTxt}</div><div class="s">${fertSub}</div></div>
     </div>
-    <div class="card"><div class="strip">${strip}</div></div>
+    ${forecastCardHtml(A)}
     ${todayCard}
     ${A.usingDefaults ? `<p class="note">Forudsigelsen bygger på en standardcyklus på ${A.avgLen} dage, indtil du har registreret mindst to menstruationer. Du kan tilføje tidligere menstruationer under <b>Historik</b>.</p>` : ''}
     <p class="note">Beregningerne er estimater og kan ikke bruges som prævention.</p>`;
@@ -713,6 +728,7 @@ function bindToday(el){
     toast(r.flow ? `${FLOW_NAMES[r.flow]} registreret` : 'Ingen blødning i dag');
   });
   el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openDay(b.dataset.open));
+  el.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => openForecast(Number(b.dataset.fc)));
 }
 
 /* ---------- Kalender ---------- */
@@ -727,13 +743,18 @@ function renderCal(A){
   const gridStart = first - startOffset;
   const cells = Math.ceil((startOffset + lastDay - first + 1) / 7) * 7;
   let html = WD_S.map(w => `<div class="wd">${w}</div>`).join('');
+  const FC = moodForecaster(A);
+  let fcShown = false;
   for(let i = 0; i < cells; i++){
     const n = gridStart + i;
     const k = dayKind(n, A);
     const r = state.days[ds(n)];
     const extra = r && (r.symptoms.length || r.note || r.mood || r.pain);
     const cls = ['c', n < first || n > lastDay ? 'out' : '', n === T ? 'today' : '', n > T ? 'future' : ''].join(' ');
-    html += `<button class="${cls}" data-day="${ds(n)}" type="button" aria-label="${esc(fmtLong(n))}"><span class="n ${k.cls}">${dObj(n).getUTCDate()}</span>${extra ? '<span class="mk"></span>' : ''}</button>`;
+    const f = n > T && n <= T + 35 ? FC(n) : null;
+    const fm = f && f.top ? `<span class="fm" aria-hidden="true">${esc(f.top.icon)}</span>` : '';
+    if(fm) fcShown = true;
+    html += `<button class="${cls}" data-day="${ds(n)}" type="button" aria-label="${esc(fmtLong(n))}"><span class="n ${k.cls}">${dObj(n).getUTCDate()}</span>${extra ? '<span class="mk"></span>' : ''}${fm}</button>`;
   }
   // Månedsopsummering
   let bleedDays = 0, symp = 0;
@@ -761,6 +782,7 @@ function renderCal(A){
       <span><span class="dot" style="background:var(--fert-soft);border:1px solid var(--fert)"></span>Frugtbar</span>
       <span><span class="dot ov"></span>Ægløsning</span>
       <span><span class="dot" style="background:var(--ink);opacity:.55;width:6px;height:6px"></span>Noter/symptomer</span>
+      ${fcShown ? '<span><span style="font-size:.75rem;opacity:.8">😊</span>Forventet humør</span>' : ''}
     </div>
     ${lines.length ? `<div class="card month-sum">${lines.map(esc).join('<br>')}</div>` : ''}
     ${(y !== td.getUTCFullYear() || m !== td.getUTCMonth()) ? `<div style="text-align:center;margin-top:.6rem"><button class="link-btn" id="calToday" type="button">Gå til i dag</button></div>` : ''}`;
@@ -769,7 +791,7 @@ function renderCal(A){
   $('calNext').onclick = () => shift(1);
   if($('calToday')) $('calToday').onclick = () => { state.calMonth = null; renderCal(analyze()); };
   el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
-    if(dn(b.dataset.day) > T){ toast('Du kan ikke registrere fremtidige dage'); return; }
+    if(dn(b.dataset.day) > T){ if(FC(dn(b.dataset.day))) openForecast(dn(b.dataset.day)); else toast('Du kan ikke registrere fremtidige dage'); return; }
     openDay(b.dataset.day);
   });
   // swipe mellem måneder
@@ -844,6 +866,154 @@ function renderHist(A){
   $('addPastBtn3').onclick = openAddPeriod;
 }
 
+
+
+/* =========================================================
+   Humør-forudsigelse
+   Første halvdel af cyklussen sammenlignes med "dage siden start",
+   anden halvdel med "dage til næste menstruation" (PMS følger næste start).
+   Nabodage (±1) tæller halvt, så tallene ikke hopper.
+   ========================================================= */
+const GROUP_VAR = { good:'--m-good', low:'--m-low', neutral:'--m-neutral', tired:'--m-tired' };
+const GROUP_ORDER = ['good', 'low', 'neutral', 'tired'];           // valideret paletrækkefølge
+const GROUP_WORD = { good:'godt', low:'lavere', neutral:'neutralt', tired:'træt' };
+function moodForecaster(A){
+  const cache = new Map();
+  if(!A.last) return () => null;
+  const T = todayN();
+  const done = A.cycles.filter(c => c.length && c.length >= 15 && c.length <= 60);
+  const cur = A.cycles[A.cycles.length - 1];
+  const startAligned = [...done, ...(cur && !cur.length ? [{ ...cur, length: null, cover: T - cur.start + 1 }] : [])];
+  // Hvor i (forventet) cyklus ligger dag n?
+  const position = n => {
+    if(n < A.next) return { S: A.last.start, L: A.next - A.last.start };
+    const k = Math.floor((n - A.next) / A.avgLen);
+    return { S: A.next + k * A.avgLen, L: A.avgLen };
+  };
+  return n => {
+    if(cache.has(n)) return cache.get(n);
+    const { S, L } = position(n);
+    const cd = n - S + 1, dtn = S + L - n;     // cyklusdag / dage til næste start
+    const fromStart = cd <= Math.ceil(L / 2);
+    const g = {}, moods = {}, sym = {};
+    let wsum = 0, cyclesMood = 0, cyclesAny = 0;
+    for(const c of (fromStart ? startAligned : done)){
+      let has = false, any = false; const seen = new Set();
+      for(const off of [-1, 0, 1]){
+        const w = off === 0 ? 2 : 1;
+        let day;
+        if(fromStart){ const x = cd + off; if(x < 1 || x > (c.length || c.cover)) continue; day = c.start + x - 1; }
+        else { const x = dtn + off; if(x < 1 || x > c.length) continue; day = c.start + c.length - x; }
+        if(day >= T) continue;
+        const r = state.days[ds(day)];
+        if(!r) continue;
+        any = true;
+        if(r.mood){ const grp = moodInfo(r.mood).group || 'neutral'; g[grp] = (g[grp] || 0) + w; moods[r.mood] = (moods[r.mood] || 0) + w; wsum += w; has = true; }
+        for(const x of r.symptoms) seen.add(x);
+        if(r.pain) seen.add('__pain');
+      }
+      if(has) cyclesMood++;
+      if(any){ cyclesAny++; for(const x of seen) sym[x] = (sym[x] || 0) + 1; }
+    }
+    let res = null;
+    if(cyclesMood >= 2 && wsum){
+      const dist = GROUP_ORDER.map(k => [k, (g[k] || 0) / wsum]);
+      const topGroup = dist.slice().sort((a, b) => b[1] - a[1])[0][0];
+      const topMoodKey = Object.entries(moods).filter(([k]) => (moodInfo(k).group || 'neutral') === topGroup).sort((a, b) => b[1] - a[1])[0][0];
+      const symList = Object.entries(sym).map(([k, c]) => [k, c / cyclesAny]).filter(([, p]) => p >= .5).sort((a, b) => b[1] - a[1]);
+      res = { n, cd, dtn, fromStart, cycles: cyclesMood, conf: cyclesMood >= 4 ? 3 : cyclesMood >= 3 ? 2 : 1,
+        dist, topGroup, topShare: Math.max(...dist.map(d => d[1])), top: moodInfo(topMoodKey), moods, wsum, sym: symList, symCycles: cyclesAny,
+        period: A.predSet.has(n) || (n === A.next && !A.late) };
+    }
+    cache.set(n, res);
+    return res;
+  };
+}
+const symIconOrPain = k => k === '__pain' ? '⚡' : symIcon(k);
+const symNameOrPain = k => k === '__pain' ? 'Smerter' : k;
+const dayWord = (n, T) => n === T ? 'i dag' : n === T + 1 ? 'i morgen' : WDAYS[dObj(n).getUTCDay()];
+
+function forecastCardHtml(A){
+  if(!A.last) return '';
+  const T = todayN(), FC = moodForecaster(A);
+  const days = Array.from({ length: 7 }, (_, i) => T + i);
+  const fcs = days.map(FC);
+  const name = ro() ? state.targetName : '';
+  if(!fcs.some(Boolean)){
+    // hvor mange cyklusser har humør registreret?
+    const withMood = A.cycles.filter(c => { const len = c.length || (T - c.start + 1); for(let i = 0; i < len; i++){ const r = state.days[ds(c.start + i)]; if(r && r.mood) return true; } return false; }).length;
+    return `<div class="card"><h2>De næste 7 dage</h2>
+      <div class="fc-empty">${ro() ? `Når ${esc(name)} har registreret humør i mindst to cyklusser, vises en forudsigelse af humør og symptomer for de kommende dage her.` : 'Registrér dit humør i mindst to cyklusser, så forudsiger appen dit humør og dine symptomer for de kommende dage — ud fra dine egne mønstre.'}</div>
+      <div class="fc-prog"><i style="width:${Math.min(100, withMood / 2 * 100)}%"></i></div>
+      <div class="small muted" style="margin-top:.3rem">${Math.min(withMood, 2)} af 2 cyklusser med humør</div></div>`;
+  }
+  const cols = days.map((n, i) => {
+    const f = fcs[i], k = dayKind(n, A), r = state.days[ds(n)];
+    const loggedMood = n === T && r && r.mood ? moodInfo(r.mood) : null;
+    const emoji = loggedMood ? loggedMood.icon : f ? f.top.icon : '·';
+    const bar = f ? `<span class="fc-bar">${f.dist.filter(d => d[1] > 0).map(([g, p]) => `<i style="flex:${p};background:var(${GROUP_VAR[g]})"></i>`).join('')}</span>` : '<span class="fc-bar"></span>';
+    const conf = loggedMood ? '<span class="fc-conf ok">✓</span>' : f ? `<span class="fc-conf">${'●'.repeat(f.conf)}${'○'.repeat(3 - f.conf)}</span>` : '<span class="fc-conf"></span>';
+    const sy = f ? f.sym.slice(0, 2).map(([s]) => symIconOrPain(s)).join('') : '';
+    return `<button class="fc-d" data-fc="${n}" type="button" aria-label="${esc(fmtLong(n))}">
+      <span class="fc-wd">${n === T ? 'I dag' : WD_S[(dObj(n).getUTCDay() + 6) % 7]}</span>
+      <span class="n ${k.cls}" style="${n === T ? 'box-shadow:0 0 0 2px var(--ink);' : ''}">${dObj(n).getUTCDate()}</span>
+      <span class="fc-e ${f || loggedMood ? '' : 'na'}">${esc(emoji)}</span>${bar}${conf}<span class="fc-sym">${esc(sy)}</span></button>`;
+  }).join('');
+
+  // Opsummering i én-to sætninger
+  const parts = [];
+  const lowStart = fcs.findIndex(f => f && f.topGroup === 'low' && f.topShare >= .4);
+  const goodAll = fcs.filter(Boolean).every(f => f.topGroup === 'good');
+  const tiredStart = fcs.findIndex(f => f && f.topGroup === 'tired' && f.topShare >= .4);
+  const subj = ro() ? `${esc(genitive(name))} humør` : 'dit humør';
+  if(lowStart >= 0) parts.push(`${lowStart === 0 ? 'I dag' : 'Fra ' + dayWord(days[lowStart], T)} plejer ${subj} at være <b>lavere</b>`);
+  else if(tiredStart >= 0) parts.push(`${tiredStart === 0 ? 'I dag' : 'Fra ' + dayWord(days[tiredStart], T)} plejer ${ro() ? esc(name) : 'du'} at være <b>mere træt</b>`);
+  else if(goodAll) parts.push(`De kommende dage plejer at være <b>gode dage</b> for ${ro() ? esc(name) : 'dig'} 😊`);
+  // symptomer der går igen
+  const symDays = {};
+  fcs.forEach((f, i) => f && f.sym.forEach(([k]) => { (symDays[k] = symDays[k] || []).push(i); }));
+  const topSyms = Object.entries(symDays).sort((a, b) => b[1].length - a[1].length || a[1][0] - b[1][0]).slice(0, 2);
+  if(topSyms.length){
+    const first = Math.min(...topSyms.map(([, d]) => d[0]));
+    const names = topSyms.map(([k]) => symNameOrPain(k).toLowerCase());
+    parts.push(`${cap(names.join(' og '))} er typisk ${first === 0 ? 'nu' : 'fra ' + dayWord(days[first], T)}`);
+  }
+  if(!A.late && A.next >= T && A.next < T + 7) parts.push(`Menstruationen ventes ${dayWord(A.next, T)}`);
+  const basis = Math.max(...fcs.filter(Boolean).map(f => f.cycles));
+  return `<div class="card"><h2>De næste 7 dage<span class="r small">ud fra ${plural(basis, 'cyklus', 'cyklusser')}</span></h2>
+    <div class="fc">${cols}</div>
+    ${parts.length ? `<div class="fc-sum">${parts.join('. ')}.</div>` : ''}
+    <div class="legend" style="margin-top:.55rem">${GROUP_ORDER.map(g => `<span><span class="dot" style="background:var(${GROUP_VAR[g]})"></span>${GROUP_LBL[g]}</span>`).join('')}<span>●●● sikkerhed</span></div>
+  </div>`;
+}
+
+function openForecast(n){
+  const A = analyze(), T = todayN();
+  const f = moodForecaster(A)(n);
+  const r = state.days[ds(n)];
+  const title = cap(fmtLong(n)) + (n === T ? ' · i dag' : n === T + 1 ? ' · i morgen' : '');
+  if(!f){
+    if(n <= T) return openDay(ds(n));
+    openSheet(title, `<p class="muted">Der er ikke nok data endnu til at forudsige denne dag. Det kræver humør registreret omkring samme sted i mindst to tidligere cyklusser.</p>`);
+    return;
+  }
+  const pos = f.fromStart ? `Cyklusdag ${f.cd}` : `${plural(f.dtn, 'dag', 'dage')} før næste menstruation`;
+  const dist = f.dist.filter(d => d[1] > 0).sort((a, b) => b[1] - a[1]).map(([g, p]) => `<div class="prob-row"><span>${GROUP_LBL[g]}</span><span class="bar"><i style="width:${Math.round(p * 100)}%;background:var(${GROUP_VAR[g]})"></i></span><span class="v">${Math.round(p * 100)} %</span></div>`).join('');
+  const topMoods = Object.entries(f.moods).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, w]) => `${esc(moodLabel(k))} (${Math.round(w / f.wsum * 100)} %)`).join(' · ');
+  const syms = f.sym.length ? f.sym.map(([k, p]) => `<div class="prob-row"><span>${esc(symIconOrPain(k))} ${esc(symNameOrPain(k))}</span><span class="bar"><i style="width:${Math.round(p * 100)}%;background:var(--lut)"></i></span><span class="v">${Math.round(p * 100)} %</span></div>`).join('') : '<p class="muted small" style="margin:0">Ingen symptomer, der plejer at gå igen på denne dag.</p>';
+  const logged = n === T && r && r.mood ? `<div class="card" style="margin-top:0;margin-bottom:.8rem"><b>Registreret i dag:</b> ${esc(moodLabel(r.mood))}</div>` : '';
+  openSheet(title, `
+    ${logged}
+    <p class="muted small" style="margin:.1rem 0 .2rem">${esc(pos)}${f.period ? ' · menstruation ventet' : ''}</p>
+    <span class="field-label">Forventet humør</span>
+    ${dist}
+    <p class="small" style="margin:.4rem 0 0">Oftest: ${topMoods}</p>
+    <span class="field-label">Symptomer der plejer at komme</span>
+    ${syms}
+    <p class="note">Baseret på ${plural(f.cycles, 'tidligere cyklus', 'tidligere cyklusser')} med humør registreret omkring ${f.fromStart ? 'samme cyklusdag' : 'samme antal dage før menstruationen'}. Det er et mønster, ikke en garanti.</p>
+    ${n === T && !ro() ? '<div class="btns"><button class="btn" id="fcLog" type="button">Registrér i dag</button></div>' : ''}`);
+  if($('fcLog')) $('fcLog').onclick = () => openDay(ds(T));
+}
 
 /* ---------- Krop & humør (Historik) ---------- */
 // fast rækkefølge = valideret rækkefølge i paletten

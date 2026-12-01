@@ -11,6 +11,7 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 
 ## Funktioner
 - **Overblik:** cyklus-ring med dagens cyklusdag, fase (menstruation, follikelfase, frugtbar, ægløsning, lutealfase, forsinket) og nedtælling til næste menstruation (± usikkerhed)
+- **De næste 7 dage:** forudsigelse af humør og symptomer ud fra egne mønstre — emoji for det mest sandsynlige humør, fordeling (godt/lavt/neutralt/træt), sikkerhed (●●●) og typiske symptomer, plus en opsummering ("Fra fredag plejer dit humør at være lavere …"). Tryk på en dag for detaljer. Kalenderen viser en lille emoji for forventet humør på kommende dage
 - Hurtig registrering af dagens blødning med ét tryk (ingen, plet, let, middel, kraftig)
 - Uge-strip med 3 dage før og efter i dag
 - **Dagsregistrering:** blødning, smerter, humør, symptomer, temperatur og note
@@ -32,6 +33,8 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 - Cykluslængde = gennemsnit af de seneste 6 cyklusser (15–60 dage); ellers standardværdien
 - Næste menstruation = seneste start + gns. cykluslængde
 - Ægløsning = næste start − lutealfase (standard 14 dage); frugtbart vindue = 5 dage før til 1 dag efter
+
+**Humør-forudsigelse:** første halvdel af cyklussen sammenlignes med samme cyklusdag i tidligere cyklusser, anden halvdel med samme antal dage før næste menstruation (PMS følger næste start, ikke cykluslængden). Nabodage tæller halvt. Der vises kun en forudsigelse, når mindst 2 tidligere cyklusser har humør registreret omkring dagen.
 
 Estimater — ikke prævention.
 
