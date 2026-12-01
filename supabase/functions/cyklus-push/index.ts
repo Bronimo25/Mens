@@ -3,6 +3,7 @@
 //  POST {action:"daily"}         → kaldes af pg_cron hver morgen (kræver x-cron-key); sender dagens påmindelser
 //  POST {action:"test"}          → (med brugerens JWT) testbesked til brugerens egne telefoner
 //  POST {action:"preview"}       → (med brugerens JWT) viser hvilke påmindelser der er planlagt — sender intet
+//  POST {action:"preview", owner} → samme, men for en cyklus der er delt med brugeren (følger-påmindelser)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
@@ -45,17 +46,22 @@ function predict(days: { day: string; flow: number }[], S: typeof DEFAULTS) {
 }
 
 type Msg = { title: string; body: string; tag: string };
-function due(p: NonNullable<ReturnType<typeof predict>>, S: typeof DEFAULTS, T: number) {
+const genitive = (n: string) => /[sxz]$/i.test(n) ? n + "'" : n + "s";
+type Prefs = { remind_days_before: number; remind_on_day: boolean; remind_late: boolean; remind_fertile: boolean; remind_discreet: boolean };
+// name = ejerens navn, når påmindelsen går til en der følger en delt cyklus
+function due(p: NonNullable<ReturnType<typeof predict>>, S: Prefs, T: number, name?: string) {
   const out: { kind: string; ref: number; msg: Msg }[] = [];
   const until = p.expected - T, late = T - p.expected;
+  const M = name ? `${genitive(name)} menstruation` : "Menstruationen";
+  const tag = (k: string) => `cyklus-${name ? "f-" : ""}${k}`;
   if (S.remind_days_before > 0 && until === S.remind_days_before)
-    out.push({ kind: "before", ref: p.expected, msg: { title: `🩸 Menstruationen ventes om ${until} ${until === 1 ? "dag" : "dage"}`, body: `Ca. ${fmt(p.expected)}. Husk at have det med, du skal bruge.`, tag: "cyklus-before" } });
+    out.push({ kind: "before", ref: p.expected, msg: { title: `🩸 ${M} ventes om ${until} ${until === 1 ? "dag" : "dage"}`, body: name ? `Ca. ${fmt(p.expected)}.` : `Ca. ${fmt(p.expected)}. Husk at have det med, du skal bruge.`, tag: tag("before") } });
   if (S.remind_on_day && until === 0)
-    out.push({ kind: "day", ref: p.expected, msg: { title: "🩸 Menstruationen ventes i dag", body: "Tryk for at registrere, når den starter.", tag: "cyklus-day" } });
+    out.push({ kind: "day", ref: p.expected, msg: { title: `🩸 ${M} ventes i dag`, body: name ? `Ifølge ${genitive(name)} tidligere cyklusser.` : "Tryk for at registrere, når den starter.", tag: tag("day") } });
   if (S.remind_late && (late === 3 || late === 7))
-    out.push({ kind: "late" + late, ref: p.expected, msg: { title: `Menstruationen er ${late} dage forsinket`, body: `Den var ventet ${fmt(p.expected)}. Registrér den i appen, når den starter.`, tag: "cyklus-late" } });
+    out.push({ kind: "late" + late, ref: p.expected, msg: { title: `${M} er ${late} dage forsinket`, body: name ? `Den var ventet ${fmt(p.expected)}.` : `Den var ventet ${fmt(p.expected)}. Registrér den i appen, når den starter.`, tag: tag("late") } });
   if (S.remind_fertile && T === p.fertStart && p.fertStart > p.last.end)
-    out.push({ kind: "fertile", ref: p.fertStart, msg: { title: "🌱 Dit frugtbare vindue starter i dag", body: `Ægløsning ventes ca. ${fmt(p.ovDay)}.`, tag: "cyklus-fertile" } });
+    out.push({ kind: "fertile", ref: p.fertStart, msg: { title: name ? `🌱 ${genitive(name)} frugtbare vindue starter i dag` : "🌱 Dit frugtbare vindue starter i dag", body: `Ægløsning ventes ca. ${fmt(p.ovDay)}.`, tag: tag("fertile") } });
   if (S.remind_discreet) for (const o of out) o.msg = { title: "Cyklus", body: "Du har en ny påmindelse.", tag: o.msg.tag };
   return out;
 }
@@ -112,7 +118,23 @@ async function daily() {
     }
     users++;
   }
-  return { users, sent, today: ds(T) };
+  // Følgere af en delt cyklus (fx Rune følger Lærke) — kun hvor delingen stadig findes
+  const { data: follows, error: fErr } = await db.rpc("cycle_follow_targets");
+  if (fErr) console.error("follow targets", fErr);
+  let followers = 0;
+  for (const f of follows || []) {
+    const list = byUser.get(f.viewer_id);
+    if (!list?.length) continue;
+    const { p } = await loadUser(f.owner_id);
+    if (!p) continue;
+    for (const d of due(p, f, T, f.owner_name)) {
+      const { data: claimed } = await db.from("cycle_push_log").upsert({ user_id: f.viewer_id, kind: `f-${f.owner_id}-${d.kind}`, ref_date: ds(d.ref) }, { onConflict: "user_id,kind,ref_date", ignoreDuplicates: true }).select("kind");
+      if (!claimed?.length) continue;
+      sent += await sendTo(list, d.msg);
+    }
+    followers++;
+  }
+  return { users, followers, sent, today: ds(T) };
 }
 
 async function userFromReq(req: Request) {
@@ -124,6 +146,7 @@ async function userFromReq(req: Request) {
   const { data: ok } = await db.from("allowed_users").select("email").eq("email", u.email).maybeSingle();
   return ok ? u.id : null;
 }
+async function emailOf(uid: string) { const { data } = await db.auth.admin.getUserById(uid); return data?.user?.email || null; }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -139,6 +162,19 @@ Deno.serve(async (req) => {
     if (body.action === "test" || body.action === "preview") {
       const uid = await userFromReq(req);
       if (!uid) return json({ error: "not_logged_in" }, 401);
+      if (body.action === "preview" && body.owner) {
+        const owner = String(body.owner);
+        const email = await emailOf(uid);
+        const { data: share } = await db.from("cycle_shares").select("owner_id").eq("owner_id", owner).eq("viewer_email", email || "").maybeSingle();
+        if (!share) return json({ error: "not_shared" }, 403);
+        const { data: fp } = await db.from("cycle_follow_prefs").select("*").eq("viewer_id", uid).eq("owner_id", owner).maybeSingle();
+        const prefs = { remind_days_before: 2, remind_on_day: true, remind_late: false, remind_fertile: false, remind_discreet: false, ...(fp || {}) };
+        const { p } = await loadUser(owner);
+        if (!p || (fp && !fp.enabled)) return json({ upcoming: [] });
+        const T = todayN(), upcoming: any[] = [];
+        for (let d = T; d <= T + 60; d++) for (const x of due(p, prefs, d, String(body.name || "").slice(0, 40) || undefined)) upcoming.push({ date: ds(d), kind: x.kind, title: x.msg.title });
+        return json({ upcoming });
+      }
       if (body.action === "preview") {
         const { S, p } = await loadUser(uid);
         if (!p) return json({ upcoming: [] });

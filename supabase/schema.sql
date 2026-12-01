@@ -152,3 +152,25 @@ alter table public.cycle_pending_transfers enable row level security;  -- kun se
 --   cycle_apply_transfers_ins (after insert on auth.users)
 --   cycle_apply_transfers_upd (after update of email_confirmed_at, når den går fra null til en værdi)
 -- Se migrationen for fuld definition.
+
+-- ---------------------------------------------------------------------------
+-- Påmindelser om en delt cyklus (migration "cyklus_follow_push"): modtageren af en deling (fx Rune)
+-- kan selv slå påmindelser til/fra om ejerens cyklus (fx Lærke) og vælge hvornår.
+create table public.cycle_follow_prefs (
+  viewer_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  enabled boolean not null default true,
+  remind_days_before smallint not null default 2 check (remind_days_before between 0 and 7),
+  remind_on_day boolean not null default true,
+  remind_late boolean not null default false,
+  remind_fertile boolean not null default false,
+  remind_discreet boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (viewer_id, owner_id)
+);
+alter table public.cycle_follow_prefs enable row level security;
+-- modtageren styrer kun egne rækker, og kun for en cyklus der faktisk er delt med hende/ham
+create policy "viewer manages cycle_follow_prefs" on public.cycle_follow_prefs for all to authenticated
+  using (viewer_id = (select auth.uid()) and public.is_allowed_user())
+  with check (viewer_id = (select auth.uid()) and public.cycle_is_shared_with_me(owner_id));
+-- cycle_follow_targets(): aktive følgere hvor delingen stadig findes (kun service role) — bruges af den daglige udsendelse
