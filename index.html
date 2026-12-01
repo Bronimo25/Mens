@@ -1295,8 +1295,12 @@ function openSettings(){
     <span class="field-label">Vis cyklus for</span>
     ${state.shares.map(x => `<button class="menu-item" data-view="${x.owner_id}" type="button"><span class="e">🌸</span><span class="t">${esc(genitive(x.display_name))} cyklus<small>delt med dig · kun se</small></span><span class="chev">${tgt() === x.owner_id ? '✓' : ''}</span></button>`).join('')}
     <button class="menu-item" data-view="${state.uid}" type="button"><span class="e">👤</span><span class="t">Min egen cyklus</span><span class="chev">${tgt() === state.uid ? '✓' : ''}</span></button>` : '';
+  const followItem = ro() ? `
+    <span class="field-label">Påmindelser</span>
+    <button class="menu-item" id="followPushBtn" type="button"><span class="e">🔔</span><span class="t">Påmindelser om ${esc(genitive(state.targetName))} cyklus<small>Fx 2 dage før næste menstruation</small></span><span class="chev">›</span></button>` : '';
   openSheet('Indstillinger', `
     ${views}
+    ${followItem}
     <div class="ro-hide">
     <span class="field-label">Deling</span>
     <button class="menu-item" id="shareBtn" type="button"><span class="e">🤝</span><span class="t">Del min cyklus<small>Lad fx din partner se dine registreringer</small></span><span class="chev">›</span></button>
@@ -1330,6 +1334,7 @@ function openSettings(){
   $('exportBtn').onclick = exportCsv;
   $('pushBtn').onclick = openPush;
   $('shareBtn').onclick = openSharing;
+  if($('followPushBtn')) $('followPushBtn').onclick = openPush;
   $('sheetBody').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { closeSheet(); setView(b.dataset.view); });
   $('symListBtn').onclick = () => openListEditor('symptom');
   $('moodListBtn').onclick = () => openListEditor('mood');
@@ -1540,28 +1545,42 @@ async function enablePush(){
     user_id: state.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent.slice(0, 200)
   }, { onConflict: 'endpoint' });
   if(error) throw error;
+  if(ro()){
+    // følger en delt cyklus: slå påmindelser om den til (med standardvalg, hvis ikke valgt før)
+    const { data: fp } = await sb.from('cycle_follow_prefs').select('owner_id').eq('viewer_id', state.uid).eq('owner_id', state.target).maybeSingle();
+    if(!fp) await sb.from('cycle_follow_prefs').upsert({ viewer_id: state.uid, owner_id: state.target, ...FOLLOW_DEFAULTS }, { onConflict: 'viewer_id,owner_id' });
+    return;
+  }
   // gem indstillinger, så serveren kender dem (rækken findes måske ikke endnu)
   await sb.from('cycle_settings').upsert({ user_id: state.uid, ...state.settings }, { onConflict: 'user_id' });
 }
+const FOLLOW_DEFAULTS = { enabled: true, remind_days_before: 2, remind_on_day: true, remind_late: false, remind_fertile: false, remind_discreet: false };
 async function disablePush(st){
   if(st.sub){ await sb.from('cycle_push_subscriptions').delete().eq('endpoint', st.sub.endpoint); await st.sub.unsubscribe().catch(() => {}); }
 }
 const KIND_TXT = { before:'🩸', day:'🩸', late3:'⏰', late7:'⏰', fertile:'🌱' };
 async function loadUpcoming(){
   const el = $('pushUpcoming'); if(!el) return;
-  const { data, error } = await sb.functions.invoke('cyklus-push', { body: { action: 'preview' } });
+  const { data, error } = await sb.functions.invoke('cyklus-push', { body: ro() ? { action: 'preview', owner: state.target, name: state.targetName } : { action: 'preview' } });
   if(!$('pushUpcoming')) return;
   if(error || !data){ el.textContent = 'Kunne ikke hente planlagte påmindelser.'; return; }
   const list = (data.upcoming || []).filter(u => !u.kind.startsWith('late')).slice(0, 4);
   el.innerHTML = list.length
     ? list.map(u => `${KIND_TXT[u.kind] || '🔔'} <b>${esc(cap(fmtLong(dn(u.date))))}</b> kl. ca. 8–9<br><span class="muted" style="padding-left:1.4rem">${esc(u.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''))}</span>`).join('<br>')
-    : '<span class="muted">Ingen påmindelser de næste 60 dage. Registrér en menstruation, så appen kan beregne den næste.</span>';
+    : `<span class="muted">${ro() ? `Ingen påmindelser de næste 60 dage — enten er alt slået fra, eller ${esc(state.targetName)} har ikke registreret en menstruation endnu.` : 'Ingen påmindelser de næste 60 dage. Registrér en menstruation, så appen kan beregne den næste.'}</span>`;
 }
 
 async function openPush(){
-  openSheet('Påmindelser', '<p class="muted" style="margin-top:0">Henter…</p>');
+  const follow = ro();
+  const who = state.targetName, whoG = genitive(state.targetName);
+  openSheet(follow ? `Påmindelser om ${whoG} cyklus` : 'Påmindelser', '<p class="muted" style="margin-top:0">Henter…</p>');
   const st = await pushState().catch(() => ({ supported:false }));
-  const S = state.settings;
+  // egne valg ligger i cycle_settings; følger-valg i cycle_follow_prefs (pr. delt cyklus)
+  let S = state.settings;
+  if(follow && st.supported){
+    const { data: fp } = await sb.from('cycle_follow_prefs').select('enabled,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet').eq('viewer_id', state.uid).eq('owner_id', state.target).maybeSingle();
+    S = { ...FOLLOW_DEFAULTS, enabled: false, ...(fp || {}), _exists: !!fp }; // ingen række = ikke slået til endnu
+  }
   let html = '';
   if(!st.supported){
     const steps = `
@@ -1577,15 +1596,20 @@ async function openPush(){
     $('sheetBody').innerHTML = html; return;
   }
   const on = !!(st.sub && st.row && st.permission === 'granted');
-  html += `<p class="muted small" style="margin-top:0">Beskeden kommer om morgenen. Påmindelserne beregnes ud fra dine egne data og sendes kun til dine egne telefoner.</p>`;
+  html += follow
+    ? `<p class="muted small" style="margin-top:0">Få besked om ${esc(whoG)} cyklus her på telefonen. Beskeden kommer om morgenen, fx "🩸 ${esc(whoG)} menstruation ventes om 2 dage". Stopper af sig selv, hvis ${esc(who)} slår delingen fra.</p>`
+    : `<p class="muted small" style="margin-top:0">Beskeden kommer om morgenen. Påmindelserne beregnes ud fra dine egne data og sendes kun til dine egne telefoner.</p>`;
   if(st.permission === 'denied') html += `<div class="menu-item"><span class="e">🚫</span><span class="t">Notifikationer er blokeret<small>${isIOS() ? 'Gå til Indstillinger → Notifikationer → Cyklus og slå dem til.' : 'Tillad notifikationer for siden i browserens indstillinger.'}</small></span></div>`;
   html += `<label class="menu-item" style="cursor:pointer"><span class="e">🔔</span><span class="t"><b>Påmindelser på denne telefon</b></span><span class="switch"><input type="checkbox" id="pushOn"${on ? ' checked' : ''}><span></span></span></label>`;
-  if(on){
+  if(on && follow){
+    html += `<label class="menu-item" style="cursor:pointer"><span class="e">🌸</span><span class="t"><b>Påmindelser om ${esc(whoG)} cyklus</b><small>${S.enabled ? 'slået til' : 'slået fra'}</small></span><span class="switch"><input type="checkbox" id="followOn"${S.enabled ? ' checked' : ''}><span></span></span></label>`;
+  }
+  if(on && (!follow || S.enabled)){
     const tg = (k, e, t, sm) => `<label class="menu-item" style="cursor:pointer"><span class="e">${e}</span><span class="t">${t}<small>${sm}</small></span><span class="switch"><input type="checkbox" data-pref="${k}"${S[k] ? ' checked' : ''}><span></span></span></label>`;
     html += `
       <span class="field-label">Giv mig besked</span>
       <div class="stepper"><span class="t">🩸 Før næste menstruation<small>${S.remind_days_before ? 'antal dage før' : 'slået fra'}</small></span><button type="button" data-rd="-1">−</button><output id="rdOut">${S.remind_days_before ? S.remind_days_before + ' d' : 'Fra'}</output><button type="button" data-rd="1">+</button></div>
-      ${tg('remind_on_day', '📅', 'På den forventede dag', '"Menstruationen ventes i dag"')}
+      ${tg('remind_on_day', '📅', 'På den forventede dag', follow ? `"${esc(whoG)} menstruation ventes i dag"` : '"Menstruationen ventes i dag"')}
       ${tg('remind_late', '⏰', 'Hvis den er forsinket', 'Efter 3 og 7 dage')}
       ${tg('remind_fertile', '🌱', 'Når det frugtbare vindue starter', 'Anslået — kun vejledende')}
       ${tg('remind_discreet', '🤫', 'Diskret tekst', 'Låseskærmen viser kun "Cyklus: Du har en ny påmindelse"')}
@@ -1607,7 +1631,16 @@ async function openPush(){
   };
   if(!on) return;
   let t = null;
-  const persist = () => { clearTimeout(t); t = setTimeout(async () => { await saveSettings(); loadUpcoming(); }, 400); };
+  const saveFollow = async () => {
+    const { _exists, ...prefs } = S;
+    const { error } = await sb.from('cycle_follow_prefs').upsert({ viewer_id: state.uid, owner_id: state.target, ...prefs }, { onConflict: 'viewer_id,owner_id' });
+    if(error){ toast('Kunne ikke gemme — tjek forbindelsen'); console.error(error); }
+  };
+  const persist = () => { clearTimeout(t); t = setTimeout(async () => { await (follow ? saveFollow() : saveSettings()); loadUpcoming(); }, 400); };
+  if(follow){
+    $('followOn').onchange = async e => { S.enabled = e.target.checked; await saveFollow(); toast(S.enabled ? `Påmindelser om ${whoG} cyklus slået til` : 'Slået fra'); openPush(); };
+    if(!S.enabled) return;
+  }
   $('sheetBody').querySelectorAll('[data-pref]').forEach(c => c.onchange = () => { S[c.dataset.pref] = c.checked; persist(); });
   $('sheetBody').querySelectorAll('[data-rd]').forEach(b => b.onclick = () => {
     S.remind_days_before = Math.min(7, Math.max(0, S.remind_days_before + Number(b.dataset.rd)));

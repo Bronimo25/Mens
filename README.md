@@ -7,7 +7,7 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 
 **Data er private:** RLS kræver `user_id = auth.uid()` (og at e-mailen står i `allowed_users`), så andre i familien kan ikke se dine registreringer — medmindre du selv deler.
 
-**Deling:** Under Indstillinger → *Del min cyklus* kan man give et familiemedlem læseadgang (fx Lærke → Rune). Modtageren åbner automatisk den delte cyklus, kan se kalender, forudsigelser, historik, symptomer, humør og noter, men kan ikke registrere eller ændre noget (kun SELECT i RLS). Man kan skifte til sin egen cyklus under Indstillinger → *Vis cyklus for*.
+**Deling:** Under Indstillinger → *Del min cyklus* kan man give et familiemedlem læseadgang (fx Lærke → Rune). Modtageren åbner automatisk den delte cyklus, kan se kalender, forudsigelser, historik, symptomer, humør og noter, men kan ikke registrere eller ændre noget (kun SELECT i RLS). Man kan skifte til sin egen cyklus under Indstillinger → *Vis cyklus for*. Modtageren kan også slå **påmindelser om den delte cyklus** til og fra (Indstillinger → Påmindelser om …), med egne valg for hvornår — fx "🩸 Lærkes menstruation ventes om 2 dage". Påmindelserne stopper af sig selv, hvis delingen slås fra.
 
 ## Funktioner
 - **Overblik:** cyklus-ring med dagens cyklusdag, fase (menstruation, follikelfase, frugtbar, ægløsning, lutealfase, forsinket) og nedtælling til næste menstruation (± usikkerhed)
