@@ -174,3 +174,19 @@ create policy "viewer manages cycle_follow_prefs" on public.cycle_follow_prefs f
   using (viewer_id = (select auth.uid()) and public.is_allowed_user())
   with check (viewer_id = (select auth.uid()) and public.cycle_is_shared_with_me(owner_id));
 -- cycle_follow_targets(): aktive følgere hvor delingen stadig findes (kun service role) — bruges af den daglige udsendelse
+
+-- ---------------------------------------------------------------------------
+-- "Husk at registrere" (migration "cyklus_daily_reminder"): én påmindelse om dagen, hvis man intet har
+-- registreret for i dag, når det valgte klokkeslæt (dansk tid) er nået. pg_cron kalder edge-funktionen hvert
+-- kvarter ({action:"tick"}); cycle_push_log (kind 'daily-log') sikrer højst én besked pr. dag.
+alter table public.cycle_settings
+  add column remind_daily boolean not null default false,
+  add column remind_daily_time time not null default '18:00';
+select cron.schedule('cyklus-push-tick', '*/15 * * * *', $$
+  select net.http_post(
+    url := 'https://vydqkefzithnugprzreo.supabase.co/functions/v1/cyklus-push',
+    body := '{"action":"tick"}'::jsonb,
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-key',(select key from public.cycle_push_cron where id = 1)),
+    timeout_milliseconds := 60000
+  );
+$$);

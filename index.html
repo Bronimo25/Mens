@@ -441,7 +441,7 @@ const state = {
   targetName: '',
   shares: [],         // [{owner_id, display_name}] — delt med mig
   days: {},           // 'YYYY-MM-DD' -> række
-  settings: { cycle_length: 28, period_length: 5, luteal_length: 14, remind_days_before: 2, remind_on_day: true, remind_late: true, remind_fertile: false, remind_discreet: false, symptom_list: null, mood_list: null },
+  settings: { cycle_length: 28, period_length: 5, luteal_length: 14, remind_days_before: 2, remind_on_day: true, remind_late: true, remind_fertile: false, remind_discreet: false, remind_daily: false, remind_daily_time: '18:00', symptom_list: null, mood_list: null },
   tab: ls.get('cyklus-tab', 'home'),
   calMonth: null,     // {y, m}
 };
@@ -571,13 +571,14 @@ async function refresh(){
   const who = tgt();
   const [d, s] = await Promise.all([
     sb.from('cycle_days').select('day,flow,pain,mood,symptoms,temperature,note').eq('user_id', who).order('day'),
-    sb.from('cycle_settings').select('cycle_length,period_length,luteal_length,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet,symptom_list,mood_list').eq('user_id', who).maybeSingle()
+    sb.from('cycle_settings').select('cycle_length,period_length,luteal_length,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet,remind_daily,remind_daily_time,symptom_list,mood_list').eq('user_id', who).maybeSingle()
   ]);
   if(d.error){ console.error(d.error); toast('Offline — viser gemte data'); return; }
   state.days = {};
   for(const r of d.data) state.days[r.day] = { ...r, temperature: r.temperature == null ? null : Number(r.temperature), symptoms: r.symptoms || [] };
   if(who !== tgt()) return; // skiftet visning imens
   state.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...(s.data || {}) };
+  state.settings.remind_daily_time = String(state.settings.remind_daily_time || '18:00').slice(0, 5); // '18:00:00' → '18:00'
   saveCache(); render();
 }
 
@@ -1565,7 +1566,9 @@ async function loadUpcoming(){
   if(!$('pushUpcoming')) return;
   if(error || !data){ el.textContent = 'Kunne ikke hente planlagte påmindelser.'; return; }
   const list = (data.upcoming || []).filter(u => !u.kind.startsWith('late')).slice(0, 4);
-  el.innerHTML = list.length
+  const dailyLine = !ro() && state.settings.remind_daily ? `📝 <b>Hver dag kl. ${esc(state.settings.remind_daily_time)}</b><br><span class="muted" style="padding-left:1.4rem">Hvis du ikke har registreret noget den dag</span>` : '';
+  if(dailyLine && !list.length){ el.innerHTML = dailyLine; return; }
+  el.innerHTML = dailyLine && list.length ? dailyLine + '<br>' + list.map(u => `${KIND_TXT[u.kind] || '🔔'} <b>${esc(cap(fmtLong(dn(u.date))))}</b> kl. ca. 8–9<br><span class="muted" style="padding-left:1.4rem">${esc(u.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''))}</span>`).join('<br>') : list.length
     ? list.map(u => `${KIND_TXT[u.kind] || '🔔'} <b>${esc(cap(fmtLong(dn(u.date))))}</b> kl. ca. 8–9<br><span class="muted" style="padding-left:1.4rem">${esc(u.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''))}</span>`).join('<br>')
     : `<span class="muted">${ro() ? `Ingen påmindelser de næste 60 dage — enten er alt slået fra, eller ${esc(state.targetName)} har ikke registreret en menstruation endnu.` : 'Ingen påmindelser de næste 60 dage. Registrér en menstruation, så appen kan beregne den næste.'}</span>`;
 }
@@ -1613,6 +1616,11 @@ async function openPush(){
       ${tg('remind_late', '⏰', 'Hvis den er forsinket', 'Efter 3 og 7 dage')}
       ${tg('remind_fertile', '🌱', 'Når det frugtbare vindue starter', 'Anslået — kun vejledende')}
       ${tg('remind_discreet', '🤫', 'Diskret tekst', 'Låseskærmen viser kun "Cyklus: Du har en ny påmindelse"')}
+      ${follow ? '' : `
+      <span class="field-label">Husk at registrere</span>
+      ${tg('remind_daily', '📝', 'Hvis jeg ikke har registreret noget', 'Én påmindelse om dagen — kun hvis dagen er tom')}
+      <div class="stepper" id="dailyTimeRow" style="${S.remind_daily ? '' : 'opacity:.45;pointer-events:none'}"><span class="t">⏱️ Tjek og send kl.<small>dansk tid · i kvarterer</small></span>
+        <input class="input" id="dailyTime" type="time" step="900" value="${esc(S.remind_daily_time || '18:00')}" style="width:8.6rem;height:40px;text-align:center;font-weight:700;flex:none"></div>`}
       <span class="field-label">Kommende påmindelser</span>
       <div class="card upcoming" style="margin-top:0" id="pushUpcoming"><span class="muted">Henter…</span></div>
       <div class="btns"><button class="btn secondary" id="pushTest" type="button">Send testbesked</button></div>`;
@@ -1641,7 +1649,20 @@ async function openPush(){
     $('followOn').onchange = async e => { S.enabled = e.target.checked; await saveFollow(); toast(S.enabled ? `Påmindelser om ${whoG} cyklus slået til` : 'Slået fra'); openPush(); };
     if(!S.enabled) return;
   }
-  $('sheetBody').querySelectorAll('[data-pref]').forEach(c => c.onchange = () => { S[c.dataset.pref] = c.checked; persist(); });
+  $('sheetBody').querySelectorAll('[data-pref]').forEach(c => c.onchange = () => {
+    S[c.dataset.pref] = c.checked; persist();
+    if(c.dataset.pref === 'remind_daily'){
+      $('dailyTimeRow').style.cssText = c.checked ? '' : 'opacity:.45;pointer-events:none';
+      toast(c.checked ? `Påmindelse kl. ${S.remind_daily_time}, hvis dagen er tom` : 'Daglig påmindelse slået fra');
+    }
+  });
+  if($('dailyTime')) $('dailyTime').onchange = e => {
+    const [h, m] = (e.target.value || '18:00').split(':').map(Number);
+    const q = Math.round(((h || 0) * 60 + (m || 0)) / 15) * 15 % 1440;            // nærmeste kvarter
+    S.remind_daily_time = `${String(Math.floor(q / 60)).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`;
+    e.target.value = S.remind_daily_time;
+    persist(); toast(`Tjekker kl. ${S.remind_daily_time}`);
+  };
   $('sheetBody').querySelectorAll('[data-rd]').forEach(b => b.onclick = () => {
     S.remind_days_before = Math.min(7, Math.max(0, S.remind_days_before + Number(b.dataset.rd)));
     $('rdOut').textContent = S.remind_days_before ? S.remind_days_before + ' d' : 'Fra';
@@ -1695,7 +1716,16 @@ async function boot(session){
   const sh = state.shares.find(x => x.owner_id === pick);
   if(sh){ state.target = sh.owner_id; state.targetName = sh.display_name; state.days = {}; state.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); loadCache(); render(); }
   await refresh();
+  openFromNotification(location.search);
 }
+function openFromNotification(search){
+  if(!/[?&]log=today\b/.test(search || '')) return;
+  if(location.search) history.replaceState(null, '', location.pathname);
+  if(!ro()) setTimeout(() => openDay(todayStr()), 150);
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if(e.data && e.data.type === 'open' && booted) openFromNotification(new URL(e.data.url, location.href).search);
+});
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && booted){
     if(lastDay !== todayStr()){ lastDay = todayStr(); state.calMonth = null; }

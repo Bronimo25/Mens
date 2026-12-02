@@ -1,6 +1,7 @@
 // Cyklus — påmindelser som push-notifikationer.
 //  GET  ?action=key              → VAPID public key (deles med Indkøb: shopping_push_config)
 //  POST {action:"daily"}         → kaldes af pg_cron hver morgen (kræver x-cron-key); sender dagens påmindelser
+//  POST {action:"tick"}          → kaldes af pg_cron hvert kvarter (kræver x-cron-key); "husk at registrere"-påmindelse
 //  POST {action:"test"}          → (med brugerens JWT) testbesked til brugerens egne telefoner
 //  POST {action:"preview"}       → (med brugerens JWT) viser hvilke påmindelser der er planlagt — sender intet
 //  POST {action:"preview", owner} → samme, men for en cyklus der er delt med brugeren (følger-påmindelser)
@@ -75,14 +76,14 @@ async function vapid() {
   return again;
 }
 
-async function sendTo(subs: any[], msg: Msg) {
+async function sendTo(subs: any[], msg: Msg, url = "./") {
   const cfg = await vapid();
   webpush.setVapidDetails("mailto:noreply@bronimo.dk", cfg.vapid_public, cfg.vapid_private);
   let sent = 0;
   for (const s of subs) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        JSON.stringify({ ...msg, url: "./" }), { TTL: 60 * 60 * 12, urgency: "normal" });
+        JSON.stringify({ ...msg, url }), { TTL: 60 * 60 * 12, urgency: "normal" });
       sent++;
     } catch (e: any) {
       if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("cycle_push_subscriptions").delete().eq("id", s.id);
@@ -137,6 +138,34 @@ async function daily() {
   return { users, followers, sent, today: ds(T) };
 }
 
+// Minutter siden midnat, dansk tid
+function nowMinutesDK() {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).split(":").map(Number);
+  return (h % 24) * 60 + m;
+}
+// "Husk at registrere": når brugerens valgte tidspunkt er nået, og der intet er registreret for i dag
+async function tick() {
+  const T = todayN(), today = ds(T), now = nowMinutesDK();
+  const { data: rows } = await db.from("cycle_settings").select("user_id,remind_daily_time,remind_discreet").eq("remind_daily", true);
+  let sent = 0, checked = 0;
+  for (const r of rows || []) {
+    const [h, m] = String(r.remind_daily_time || "18:00").split(":").map(Number);
+    if (now < h * 60 + m) continue;                       // ikke tid endnu
+    checked++;
+    const { count } = await db.from("cycle_days").select("day", { count: "exact", head: true }).eq("user_id", r.user_id).eq("day", today);
+    if (count) continue;                                   // allerede registreret i dag
+    const { data: subs } = await db.from("cycle_push_subscriptions").select("*").eq("user_id", r.user_id);
+    if (!subs?.length) continue;
+    const { data: claimed } = await db.from("cycle_push_log").upsert({ user_id: r.user_id, kind: "daily-log", ref_date: today }, { onConflict: "user_id,kind,ref_date", ignoreDuplicates: true }).select("kind");
+    if (!claimed?.length) continue;                        // allerede sendt i dag
+    const msg = r.remind_discreet
+      ? { title: "Cyklus", body: "Du har en ny påmindelse.", tag: "cyklus-daily" }
+      : { title: "📝 Husk at registrere i dag", body: "Du har ikke registreret noget i dag endnu. Tryk for at åbne.", tag: "cyklus-daily" };
+    sent += await sendTo(subs, msg, "./?log=today");
+  }
+  return { checked, sent, today, time: `${String(Math.floor(now / 60)).padStart(2, "0")}:${String(now % 60).padStart(2, "0")}` };
+}
+
 async function userFromReq(req: Request) {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const { data } = await db.auth.getUser(token);
@@ -154,10 +183,10 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     if (req.method === "GET" && url.searchParams.get("action") === "key") return json({ publicKey: (await vapid()).vapid_public });
     const body = await req.json().catch(() => ({}));
-    if (body.action === "daily") {
+    if (body.action === "daily" || body.action === "tick") {
       const { data: c } = await db.from("cycle_push_cron").select("key").eq("id", 1).single();
       if (!c || req.headers.get("x-cron-key") !== c.key) return json({ error: "forbidden" }, 403);
-      return json(await daily());
+      return json(body.action === "tick" ? await tick() : await daily());
     }
     if (body.action === "test" || body.action === "preview") {
       const uid = await userFromReq(req);

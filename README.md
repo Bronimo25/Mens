@@ -25,7 +25,7 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 - **Egne symptomer og humør:** Indstillinger → Registrering. Tilføj egne med ikon (vælg fra listen eller brug enhver emoji), omdøb, skift ikon, sortér og skjul standardvalg. Humør placeres i en gruppe (godt/lavt/neutralt/træt), som graferne bruger. Omdøbte symptomer rettes også i historikken
 - Hurtig indtastning af tidligere menstruationer (startdato + antal dage)
 - Indstillinger: standard-cykluslængde, menstruationslængde og lutealfase (bruges indtil der er nok data), tema, CSV-eksport
-- **Push-påmindelser** (Indstillinger → Påmindelser): X dage før næste menstruation (1–7, standard 2), på den forventede dag, hvis den er forsinket (efter 3 og 7 dage) og når det frugtbare vindue starter. Valgfri diskret tekst på låseskærmen. Viser de kommende påmindelser + testbesked
+- **Push-påmindelser** (Indstillinger → Påmindelser): X dage før næste menstruation (1–7, standard 2), på den forventede dag, hvis den er forsinket (efter 3 og 7 dage) og når det frugtbare vindue starter. Valgfri diskret tekst på låseskærmen. Plus **"Husk at registrere"**: én påmindelse om dagen, hvis man ikke har registreret noget inden et selvvalgt klokkeslæt (standard 18:00, i kvarterer) — tryk på beskeden åbner dagens registrering. Viser de kommende påmindelser + testbesked
 - Lys/mørk tilstand, kan installeres på hjemmeskærmen (PWA), viser gemte data offline
 
 ## Sådan beregnes forudsigelsen
@@ -41,7 +41,7 @@ Estimater — ikke prævention.
 ## Påmindelser — sådan virker det
 pg_cron (`cyklus-push-daily`, kl. 07:05 UTC) kalder edge-funktionen `cyklus-push` med en hemmelig nøgle fra `cycle_push_cron`.
 Funktionen beregner forudsigelsen på serveren (samme algoritme som appen) for hver bruger med tilmeldte telefoner og sender
-dagens påmindelser. `cycle_push_log` sikrer, at hver påmindelse kun sendes én gang. VAPID-nøglerne deles med Indkøb.
+dagens påmindelser. `cycle_push_log` sikrer, at hver påmindelse kun sendes én gang. VAPID-nøglerne deles med Indkøb. "Husk at registrere" tjekkes af `cyklus-push-tick` hvert kvarter.
 
 ## Database
 Se `supabase/schema.sql` og `supabase/functions/cyklus-push`.
