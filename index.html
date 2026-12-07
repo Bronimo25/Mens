@@ -73,6 +73,39 @@
   .icon-btn.primary{background:var(--rose);border-color:var(--rose);color:#fff;}
 
   main{padding:.6rem 1rem calc(96px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;}
+  .section-label{font-size:.74rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:.8rem .2rem .4rem;}
+  :root{--lust:#E0703A;--lust-soft:#F8E1D2;}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--lust:#F0915E;--lust-soft:#4A3426;} }
+  :root[data-theme="dark"]{--lust:#F0915E;--lust-soft:#4A3426;}
+  .partner-tab{display:none !important;}
+  body.has-partner .partner-tab{display:flex !important;}
+  .pt-hero{border-width:2px;}
+  .pt-hero.lv3{border-color:var(--lust);background:color-mix(in srgb, var(--lust) 10%, var(--bg-alt));}
+  .pt-hero.lv1{border-color:var(--line);}
+  .pt-eyebrow{font-size:.75rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+  .pt-big{font-family:'Source Serif 4',Georgia,serif;font-size:1.7rem;font-weight:600;margin:.35rem 0 .15rem;}
+  .pt-phase{font-weight:600;color:var(--lust);}
+  .pt-txt{margin:.5rem 0 0;line-height:1.45;}
+  .pt-next{font-size:1.05rem;font-weight:600;margin:.2rem 0 .35rem;}
+  .pt-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:.5rem;}
+  .pt-cell{border-radius:9px;padding:.3rem 0;text-align:center;display:flex;flex-direction:column;line-height:1.15;}
+  .pt-cell{position:relative;}
+  .pt-cell.lv3{background:var(--lust);color:#fff;}
+  .pt-cell.lv2{background:var(--lust-soft);color:var(--ink);}
+  .pt-cell .pt-m{position:absolute;top:1px;right:3px;font-size:.55rem;}
+  .pt-cell.lv1{background:var(--line);color:var(--muted);}
+  .pt-cell.today{outline:2px solid var(--ink);outline-offset:1px;}
+  .pt-wd{font-size:.62rem;opacity:.8;} .pt-d{font-weight:700;font-size:.9rem;}
+  .pt-legend{display:flex;gap:.9rem;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin-top:.55rem;}
+  .pt-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:.3rem;vertical-align:-1px;}
+  .pt-legend i.lv3{background:var(--lust);} .pt-legend i.lv2{background:var(--lust-soft);} .pt-legend i.lv1{background:var(--line);}
+  .pt-ph{border-top:1px solid var(--line);padding:.7rem 0 .2rem;}
+  .pt-ph:first-of-type{border-top:none;}
+  .pt-ph.on{background:color-mix(in srgb, var(--lust) 9%, transparent);margin:0 -.6rem;padding:.7rem .6rem .2rem;border-radius:12px;}
+  .pt-ph-h{display:flex;justify-content:space-between;gap:.5rem;align-items:baseline;flex-wrap:wrap;}
+  .pt-ph p{margin:.35rem 0;line-height:1.45;font-size:.92rem;}
+  .pt-tip{color:var(--fert);}
+  .pt-note{margin:1rem .3rem 1.5rem;line-height:1.45;}
   .view{display:none;}
   .view.on{display:block;}
 
@@ -344,12 +377,14 @@
     <section class="view on" id="view-home"></section>
     <section class="view" id="view-cal"></section>
     <section class="view" id="view-hist"></section>
+    <section class="view" id="view-partner"></section>
   </main>
 
   <nav class="tabs"><div class="tabs-inner">
     <button class="tab on" data-tab="home" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 8.5 6"/></svg>Overblik</button>
     <button class="tab" data-tab="cal" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Kalender</button>
     <button class="tab" data-tab="hist" type="button"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Historik</button>
+    <button class="tab partner-tab" data-tab="partner" type="button"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Partner</button>
   </div></nav>
 </div>
 
@@ -441,7 +476,7 @@ const state = {
   targetName: '',
   shares: [],         // [{owner_id, display_name}] — delt med mig
   days: {},           // 'YYYY-MM-DD' -> række
-  settings: { cycle_length: 28, period_length: 5, luteal_length: 14, remind_days_before: 2, remind_on_day: true, remind_late: true, remind_fertile: false, remind_discreet: false, remind_daily: false, remind_daily_time: '18:00', symptom_list: null, mood_list: null },
+  settings: { share_partner_view: false, cycle_length: 28, period_length: 5, luteal_length: 14, remind_days_before: 2, remind_on_day: true, remind_late: true, remind_fertile: false, remind_discreet: false, remind_daily: false, remind_daily_time: '18:00', symptom_list: null, mood_list: null },
   tab: ls.get('cyklus-tab', 'home'),
   calMonth: null,     // {y, m}
 };
@@ -571,7 +606,7 @@ async function refresh(){
   const who = tgt();
   const [d, s] = await Promise.all([
     sb.from('cycle_days').select('day,flow,pain,mood,symptoms,temperature,note').eq('user_id', who).order('day'),
-    sb.from('cycle_settings').select('cycle_length,period_length,luteal_length,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet,remind_daily,remind_daily_time,symptom_list,mood_list').eq('user_id', who).maybeSingle()
+    sb.from('cycle_settings').select('share_partner_view,cycle_length,period_length,luteal_length,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet,remind_daily,remind_daily_time,symptom_list,mood_list').eq('user_id', who).maybeSingle()
   ]);
   if(d.error){ console.error(d.error); toast('Offline — viser gemte data'); return; }
   state.days = {};
@@ -585,13 +620,18 @@ async function refresh(){
 /* =========================================================
    Render
    ========================================================= */
+// Partner-fanen: kun når man ser en andens cyklus, OG ejeren selv har slået "Vis partner-fanen" til
+const partnerAllowed = () => ro() && !!state.settings.share_partner_view;
 function render(){
   const A = analyze();
+  if(state.tab === 'partner' && !partnerAllowed()) state.tab = 'home';
+  document.body.classList.toggle('has-partner', partnerAllowed());
   renderHome(A); renderCal(A); renderHist(A);
+  if(partnerAllowed()) renderPartner(A); else $('view-partner').innerHTML = '';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === state.tab));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + state.tab));
   document.body.classList.toggle('ro', ro());
-  $('topTitle').textContent = state.tab === 'home' ? (ro() ? `${genitive(state.targetName)} cyklus` : 'Cyklus') : ({ cal:'Kalender', hist:'Historik' }[state.tab] + (ro() ? ` · ${state.targetName}` : ''));
+  $('topTitle').textContent = state.tab === 'home' ? (ro() ? `${genitive(state.targetName)} cyklus` : 'Cyklus') : ({ cal:'Kalender', hist:'Historik', partner:'Partner' }[state.tab] + (ro() ? ` · ${state.targetName}` : ''));
 }
 
 function dayKind(n, A){
@@ -636,6 +676,79 @@ function ringSvg(A){
   const ovi = A.ovDay - A.last.start;
   if(ovi > 0 && ovi < N && Math.abs(ovi - ti) > 2) segs += label(ovi, '🥚');
   return `<svg viewBox="0 0 300 300" role="img" aria-label="Cyklusdag ${A.cycleDay} af ca. ${A.avgLen}">${segs}</svg>`;
+}
+
+/* =========================================================
+   Partner-fanen — generelle mønstre for lyst og energi gennem cyklussen.
+   Vises kun for den, ejeren deler med, og kun hvis ejeren selv har slået det til.
+   ========================================================= */
+const LIBIDO = {
+  3: { key:'high', name:'Typisk højere', icon:'🔥', txt:'Dagene omkring ægløsning: mange har mest energi, lyst og overskud nu.' },
+  2: { key:'mid',  name:'Middel',        icon:'🙂', txt:'Mellemfase — lysten følger mest dagsformen.' },
+  1: { key:'low',  name:'Typisk lavere', icon:'🌙', txt:'Mange har mindre lyst og mere brug for ro i disse dage.' },
+};
+// Alle kendte og forventede menstruationsstarter (til at finde "næste start" for en given dag)
+function periodStarts(A){ return [...A.periods.map(p => p.start), ...A.predPeriods].sort((a, b) => a - b); }
+function partnerDay(n, A){
+  const starts = periodStarts(A);
+  const nextStart = starts.find(s => s > n) ?? (A.next || n + A.avgLen);
+  const r = state.days[ds(n)];
+  const bleeding = (r && r.flow) || A.predSet.has(n) || A.periods.some(p => n >= p.start && n <= p.end);
+  if(bleeding) return { level: 1, phase: 'mens' };
+  if(A.fertile.has(n)) return { level: 3, phase: A.ovul.has(n) ? 'ovu' : 'fert' };
+  const ov = nextStart - A.luteal;
+  if(n < ov - 5) return { level: 2, phase: 'foll', rising: n >= ov - 8 };
+  if(nextStart - n <= 5) return { level: 1, phase: 'pms' };
+  return { level: 2, phase: 'lut' };
+}
+const PARTNER_PHASES = [
+  ['mens', '🩸 Menstruation', 'Ca. dag 1–5', 'Hormonniveauet er lavt. Mange er trætte, har smerter eller bare brug for ro. Lysten er ofte lavere — men for nogle kan den faktisk stige mod slutningen.', 'Varme, kram, en varmepude, tag nogle af de praktiske ting, og lad hende bestemme tempoet.'],
+  ['foll', '🌱 Follikelfase', 'Efter menstruationen', 'Østrogen stiger, og med det kommer ofte mere energi, bedre humør og stigende lyst.', 'God tid til planer, dates og aktiviteter sammen.'],
+  ['ovu', '✨ Ægløsning', 'Ca. midt i cyklussen', 'Østrogen topper og testosteron stiger lidt. Mange føler sig mest attraktive, sociale og har mest lyst nu. Det er også de mest frugtbare dage.', 'Nærvær og flirt. Husk: højest chance for graviditet.'],
+  ['lut', '🍂 Lutealfase', 'Fra ægløsning til næste menstruation', 'Progesteron stiger og gør mange mere rolige og trætte. De sidste dage før menstruation (PMS) kan give ømme bryster, oppustethed, irritabilitet og lavere lyst.', 'Tålmodighed, søde ting og mindre pres. Spørg hvordan hun har det.'],
+];
+function renderPartner(A){
+  const el = $('view-partner');
+  const name = esc(state.targetName || 'hende');
+  if(!A.periods.length){ el.innerHTML = `<div class="card"><p class="muted">Der er ikke registreret nok endnu til at vise ${name}s faser.</p></div>`; return; }
+  const T = todayN(), today = partnerDay(T, A), L = LIBIDO[today.level];
+  const phaseName = { mens:'Menstruation', fert:'Frugtbar periode', ovu:'Ægløsning', foll:'Follikelfase', lut:'Lutealfase', pms:'Sidste dage før menstruation' }[today.phase];
+  // næste periode med typisk højere lyst (eller den nuværende)
+  let hs = null, he = null;
+  for(let n = T; n < T + 70; n++){ if(partnerDay(n, A).level === 3){ hs = n; break; } }
+  if(hs != null){ he = hs; while(partnerDay(he + 1, A).level === 3) he++; }
+  const nowHigh = hs === T;
+  const highTxt = hs == null ? 'Kan ikke beregnes endnu'
+    : nowHigh ? `Nu — til og med ${esc(fmtLong(he))}`
+    : `${esc(cap(fmtLong(hs)))} – ${esc(fmtShort(he))} <span class="muted">(om ${plural(hs - T, 'dag', 'dage')})</span>`;
+  // tidslinje 28 dage
+  const days = [];
+  for(let n = T; n < T + 28; n++){ const d = partnerDay(n, A); days.push({ n, ...d }); }
+  const cell = d => { const o = dObj(d.n); return `<div class="pt-cell lv${d.level}${d.n === T ? ' today' : ''}" title="${esc(fmtLong(d.n))}: ${LIBIDO[d.level].name}">${d.phase === 'mens' ? '<span class="pt-m">🩸</span>' : ''}<span class="pt-wd">${WD_S[(o.getUTCDay() + 6) % 7]}</span><span class="pt-d">${o.getUTCDate()}</span></div>`; };
+  el.innerHTML = `
+    <div class="card pt-hero lv${today.level}">
+      <div class="pt-eyebrow">I dag · ${esc(fmtLong(T))} · cyklusdag ${A.cycleDay || '–'}</div>
+      <div class="pt-big">${L.icon} Lyst: ${L.name}</div>
+      <div class="pt-phase">${esc(phaseName)}${today.rising ? ' · lysten er ofte stigende nu' : ''}</div>
+      <p class="pt-txt">${L.txt}</p>
+    </div>
+    <div class="card">
+      <h2>🔥 Næste periode med typisk højere lyst</h2>
+      <div class="pt-next">${highTxt}</div>
+      <div class="muted small">Beregnet ud fra ${name}s cyklus (ca. ${A.avgLen} dage). Det er også de mest frugtbare dage.</div>
+    </div>
+    <div class="card">
+      <h2>De næste 4 uger</h2>
+      <div class="pt-strip">${days.map(cell).join('')}</div>
+      <div class="pt-legend"><span><i class="lv3"></i>Typisk højere</span><span><i class="lv2"></i>Middel</span><span><i class="lv1"></i>Typisk lavere</span><span>🩸 Menstruation</span></div>
+    </div>
+    <div class="card">
+      <h2>Faserne kort fortalt</h2>
+      ${PARTNER_PHASES.map(([k, t, when, what, tip]) => `<div class="pt-ph${(k === today.phase || (k === 'ovu' && today.phase === 'fert') || (k === 'lut' && today.phase === 'pms')) ? ' on' : ''}">
+        <div class="pt-ph-h"><b>${t}</b><span class="muted small">${when}</span></div>
+        <p>${what}</p><p class="pt-tip">💡 ${tip}</p></div>`).join('')}
+    </div>
+    <p class="muted small pt-note">Dette er generelle mønstre ud fra cyklussen — ikke en sandhed om ${name}. Lyst afhænger af meget mere end hormoner: søvn, stress, relationen og dagsformen. Den bedste kilde er altid at spørge hende. 💬</p>`;
 }
 
 function renderHome(A){
@@ -1489,6 +1602,12 @@ async function openSharing(){
     <button class="back-link" id="shBack" type="button">‹ Indstillinger</button>
     <p class="muted small" style="margin-top:0">Den du deler med kan se din kalender, forudsigelser, historik, symptomer, humør og noter — men kan ikke ændre noget. Du kan altid slå det fra igen.</p>
     ${(fam.data || []).map(f => `<label class="menu-item" style="cursor:pointer"><span class="e">👤</span><span class="t">${esc(f.display_name)}<small>${shared.has(f.email) ? 'kan se din cyklus' : 'kan ikke se din cyklus'}</small></span><span class="switch"><input type="checkbox" data-email="${esc(f.email)}"${shared.has(f.email) ? ' checked' : ''}><span></span></span></label>`).join('') || '<p class="muted">Der er ingen andre i familien endnu.</p>'}`;
+  // Ekstra samtykke: partner-fanen med lyst-mønstre (kun hvis hun selv slår det til)
+  $('sheetBody').insertAdjacentHTML('beforeend', `
+    <div class="section-label" style="margin-top:1rem">Partner-fanen</div>
+    <label class="menu-item" style="cursor:pointer"><span class="e">💞</span><span class="t">Vis partner-fanen<small>Den du deler med får en ekstra fane, der forklarer faserne og viser hvornår lysten <i>typisk</i> er højere eller lavere (generelle mønstre ud fra din cyklus). Slået fra som standard.</small></span>
+      <span class="switch"><input type="checkbox" id="shPartner"${state.settings.share_partner_view ? ' checked' : ''}><span></span></span></label>`);
+  $('shPartner').onchange = async e => { state.settings.share_partner_view = e.target.checked; await saveSettings(); toast(e.target.checked ? 'Partner-fanen er slået til' : 'Partner-fanen er slået fra'); };
   $('shBack').onclick = openSettings;
   $('sheetBody').querySelectorAll('[data-email]').forEach(c => c.onchange = async () => {
     c.disabled = true;

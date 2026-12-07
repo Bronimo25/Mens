@@ -190,3 +190,7 @@ select cron.schedule('cyklus-push-tick', '*/15 * * * *', $$
     timeout_milliseconds := 60000
   );
 $$);
+
+-- Partner-fanen (migration "cyklus_partner_view_consent"): ejeren bestemmer selv, om den hun deler med
+-- også må se partner-fanen (faser + hvornår lysten typisk er højere). Slået fra som standard.
+alter table public.cycle_settings add column if not exists share_partner_view boolean not null default false;
