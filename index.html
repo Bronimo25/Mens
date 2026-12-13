@@ -1453,7 +1453,7 @@ function openSettings(){
   $('sheetBody').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { closeSheet(); setView(b.dataset.view); });
   $('symListBtn').onclick = () => openListEditor('symptom');
   $('moodListBtn').onclick = () => openListEditor('mood');
-  $('logoutBtn').onclick = async () => { closeSheet(); ls.del(cacheKey()); state.days = {}; if(sb) await sb.auth.signOut(); };
+  $('logoutBtn').onclick = async () => { closeSheet(); ls.del(cacheKey()); state.days = {}; if(sb) await sb.auth.signOut({ scope: 'local' }); }; // kun denne app, ikke alle apps/enheder
 }
 
 
