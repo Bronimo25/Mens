@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyklus-v4';
+const CACHE_NAME = 'cyklus-v5';
 const SHELL_FILES = [
   './',
   './index.html',
