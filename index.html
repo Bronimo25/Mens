@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>/* Altid https, når siden har et certifikat: Face ID (passkeys) virker kun på sikre sider */if(location.protocol==="http:"&&!/^(localhost|127\.)/.test(location.hostname))fetch("https://"+location.host+"/",{mode:"no-cors",cache:"no-store"}).then(function(){location.replace("https:"+location.href.slice(5))},function(){});</script>
+<script src="bronimo-settings.js" data-default-theme="auto" data-legacy-key="cyklus-theme"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Cyklus</title>
 <link rel="manifest" href="manifest.json">
@@ -1405,7 +1406,6 @@ function openAddPeriod(){
 
 function openSettings(){
   const S = state.settings;
-  const theme = ls.get('cyklus-theme', 'system');
   const step = (key, label, hint, min, max) => `<div class="stepper"><span class="t">${label}<small>${hint}</small></span><button type="button" data-k="${key}" data-d="-1">−</button><output id="o_${key}">${S[key]}</output><button type="button" data-k="${key}" data-d="1">+</button></div>`;
   const views = state.shares.length ? `
     <span class="field-label">Vis cyklus for</span>
@@ -1430,12 +1430,10 @@ function openSettings(){
     ${step('period_length', 'Menstruationens længde', 'bruges indtil du har data', 1, 15)}
     ${step('luteal_length', 'Lutealfase', 'dage fra ægløsning til menstruation', 8, 18)}
     </div>
-    <span class="field-label">Tema</span>
-    <div class="seg" id="themeSeg">
-      ${[['system','Automatisk'],['light','Lys'],['dark','Mørk']].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? 'on' : ''}" type="button">${l}</button>`).join('')}
-    </div>
     <span class="field-label">Data</span>
-    <div class="btns" style="margin-top:0"><button class="btn secondary" id="exportBtn" type="button">Eksportér CSV</button><button class="btn secondary" id="logoutBtn" type="button">Log ud</button></div>
+    <div class="btns" style="margin-top:0"><button class="btn secondary" id="exportBtn" type="button">Eksportér CSV</button></div>
+    <span class="field-label">Grundindstillinger · ens i alle familiens apps</span>
+    <div class="card" id="baseSettings" style="padding:.9rem 1rem"></div>
     <p class="note">${ro() ? `👀 Du ser ${esc(genitive(state.targetName))} cyklus, fordi ${esc(state.targetName)} har delt den med dig. Du kan ikke ændre noget.` : '🔒 Dine data er private: kun du kan se dem, medmindre du selv deler dem under <b>Deling</b>.'}</p>
     <p class="note">Ægløsning og frugtbart vindue er beregnet ud fra en lutealfase på ${S.luteal_length} dage og er kun vejledende.</p>`);
   const lim = { cycle_length:[15,60], period_length:[1,15], luteal_length:[8,18] };
@@ -1446,7 +1444,6 @@ function openSettings(){
     $('o_' + k).textContent = S[k];
     clearTimeout(t); t = setTimeout(saveSettings, 500);
   });
-  $('sheetBody').querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { setTheme(b.dataset.t); $('sheetBody').querySelectorAll('#themeSeg button').forEach(x => x.classList.toggle('on', x === b)); });
   $('exportBtn').onclick = exportCsv;
   $('pushBtn').onclick = openPush;
   $('shareBtn').onclick = openSharing;
@@ -1454,7 +1451,7 @@ function openSettings(){
   $('sheetBody').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { closeSheet(); setView(b.dataset.view); });
   $('symListBtn').onclick = () => openListEditor('symptom');
   $('moodListBtn').onclick = () => openListEditor('mood');
-  $('logoutBtn').onclick = async () => { closeSheet(); ls.del(cacheKey()); state.days = {}; if(sb) await sb.auth.signOut({ scope: 'local' }); }; // kun denne app, ikke alle apps/enheder
+  if(window.BronimoSettings) BronimoSettings.mount($('baseSettings'), { sb, onLogout: async () => { closeSheet(); ls.del(cacheKey()); state.days = {}; if(sb) await sb.auth.signOut({ scope: 'local' }); } }); // kun denne app, ikke alle apps/enheder
 }
 
 
@@ -1803,12 +1800,7 @@ async function openPush(){
 let toastTimer = null;
 function toast(text){ $('toast').textContent = text; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2400); }
 
-function setTheme(t){
-  ls.set('cyklus-theme', t);
-  if(t === 'system') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', t);
-}
-setTheme(ls.get('cyklus-theme', 'system'));
+// Tema styres af Grundindstillinger (bronimo-settings.js), fælles for alle familiens apps
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { state.tab = t.dataset.tab; ls.set('cyklus-tab', state.tab); render(); window.scrollTo(0, 0); });
 $('addBtn').onclick = () => openDay(todayStr());
@@ -1830,6 +1822,7 @@ async function boot(session){
   const { data: name, error } = await sb.rpc('my_display_name');
   if(!error && !name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang. Appen er kun for familien.'); return; }
   if(window.BronimoPasskey) BronimoPasskey.offer(sb);
+  if(window.BronimoSettings) BronimoSettings.init(sb);
   await loadShares();
   // Hvem skal vises? Sidste valg, ellers den delte cyklus
   const saved = ls.get('cyklus-view-' + state.uid, null);
