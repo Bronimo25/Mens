@@ -1,11 +1,12 @@
-const CACHE_NAME = 'cyklus-v3';
+const CACHE_NAME = 'cyklus-v4';
 const SHELL_FILES = [
   './',
   './index.html',
+  './passkey.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'
 ];
 
 self.addEventListener('install', event => {

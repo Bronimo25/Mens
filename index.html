@@ -16,7 +16,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="passkey.js"></script>
 <style>
   :root{
     --bg:#F7F5F0; --bg-alt:#FFFFFF; --ink:#30302E; --muted:#87837A; --line:#E8E4DA;
@@ -1827,6 +1828,7 @@ async function boot(session){
   loadCache(); render();
   const { data: name, error } = await sb.rpc('my_display_name');
   if(!error && !name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang. Appen er kun for familien.'); return; }
+  if(window.BronimoPasskey) BronimoPasskey.offer(sb);
   await loadShares();
   // Hvem skal vises? Sidste valg, ellers den delte cyklus
   const saved = ls.get('cyklus-view-' + state.uid, null);
@@ -1862,7 +1864,7 @@ if(!window.supabase || typeof window.supabase.createClient !== 'function'){
   else showAuth('Kunne ikke indlæse — tjek internetforbindelsen og genindlæs siden.');
 } else {
   let recoveryMode = /type=recovery/.test(location.hash + location.search);
-  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { experimental: { passkey: true } } });
   const showRecovery = () => { $('auth').classList.remove('hidden'); $('app').classList.add('hidden'); $('loginCard').classList.add('hidden'); $('recoveryCard').classList.remove('hidden'); };
   const hashErr = new URLSearchParams(location.hash.slice(1)).get('error_description');
   if(hashErr){ recoveryMode = false; history.replaceState(null, '', location.pathname); showAuth('Linket virker ikke længere. Bed om et nyt med "Glemt adgangskode?".'); }
@@ -1882,6 +1884,7 @@ if(!window.supabase || typeof window.supabase.createClient !== 'function'){
     $('authError').textContent = error ? (error.message === 'Invalid login credentials' ? 'Forkert e-mail eller adgangskode.' : error.message) : '';
   };
   $('authLoginBtn').onclick = doLogin;
+  if(window.BronimoPasskey) BronimoPasskey.attachLogin(sb, { after: $('authLoginBtn'), msg: t => { $('authError').classList.remove('ok'); $('authError').textContent = t; } });
   $('authPassword').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
   $('authForgotBtn').onclick = async () => {
     const email = $('authEmail').value.trim(), el = $('authError'); el.classList.remove('ok');
