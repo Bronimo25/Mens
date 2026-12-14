@@ -1,9 +1,10 @@
-const CACHE_NAME = 'cyklus-v7';
+const CACHE_NAME = 'cyklus-v8';
 const SHELL_FILES = [
   './',
   './index.html',
   './passkey.js',
   './bronimo-settings.js',
+  './bronimo-sheet.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

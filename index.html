@@ -20,6 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="passkey.js"></script>
+<script src="bronimo-sheet.js"></script>
 <style>
   :root{
     --bg:#F7F5F0; --bg-alt:#FFFFFF; --ink:#30302E; --muted:#87837A; --line:#E8E4DA;
@@ -1298,15 +1299,26 @@ function bodyMoodHtml(A){
 /* =========================================================
    Sheets
    ========================================================= */
-function openSheet(title, html){
+// Luk = gem (fælles regel, bronimo-sheet.js): onClose kører, når arket lukkes (træk ned, tryk udenfor, ✕)
+// eller når et nyt ark åbnes ovenpå. closeSheet(true) lukker uden at gemme.
+let sheetOnClose = null;
+function runSheetClose(){ const f = sheetOnClose; sheetOnClose = null; if(f) f(); }
+function openSheet(title, html, onClose){
+  runSheetClose();
+  sheetOnClose = onClose || null;
   $('sheetTitle').textContent = title;
   $('sheetBody').innerHTML = html;
   $('sheetBody').scrollTop = 0;
   $('scrim').classList.add('show'); $('sheet').classList.add('show');
 }
-function closeSheet(){ $('scrim').classList.remove('show'); $('sheet').classList.remove('show'); }
-$('scrim').onclick = closeSheet;
-$('sheetClose').onclick = closeSheet;
+function closeSheet(skipSave){
+  if(skipSave === true) sheetOnClose = null;
+  $('scrim').classList.remove('show'); $('sheet').classList.remove('show');
+  runSheetClose();
+}
+$('scrim').onclick = () => closeSheet();
+$('sheetClose').onclick = () => closeSheet();
+if(window.BronimoSheet) BronimoSheet.drag($('sheet'), () => closeSheet(), { scroller: '.sheet-body' });
 
 function openDayView(day){
   const n = dn(day), r = state.days[day];
@@ -1330,6 +1342,7 @@ function openDay(day){
   const r = { ...emptyRec(day), ...(state.days[day] || {}) };
   r.symptoms = [...(r.symptoms || [])];
   const exists = !!state.days[day];
+  const before = { ...emptyRec(day), ...(state.days[day] || {}), symptoms: [...((state.days[day] || {}).symptoms || [])] };
   openSheet(cap(fmtLong(n)) + (n === todayN() ? ' · i dag' : ''), `
     <span class="field-label">Blødning</span>
     <div class="flows" id="dFlow">${FLOWS.map(f => `<button class="flow-btn ${r.flow === f.v ? 'on' : ''}" data-v="${f.v}" type="button">${dropSvg(f.v)}${f.label}</button>`).join('')}</div>
@@ -1348,8 +1361,21 @@ function openDay(day){
     <textarea class="input" id="dNote" placeholder="Fx medicin, træning, søvn…">${esc(r.note)}</textarea>
     <div class="btns">
       ${exists ? '<button class="btn danger" id="dDel" type="button">Ryd dag</button>' : ''}
-      <button class="btn" id="dSave" type="button">Gem</button>
-    </div>`);
+    </div>`, () => {
+      // Gemmes, når arket lukkes. Fortryd sætter dagen tilbage, som den var.
+      if(!$('dNote')) return;
+      const t = $('dTemp').value.trim().replace(',', '.');
+      let temp = t === '' ? null : Math.round(Number(t) * 100) / 100;
+      let warn = '';
+      if(temp != null && (isNaN(temp) || temp < 34 || temp > 42)){ temp = before.temperature ?? null; warn = 'Temperaturen skal være mellem 34 og 42 °C og blev ikke gemt'; }
+      r.temperature = temp;
+      r.note = $('dNote').value.trim();
+      const pick = x => ({ flow: x.flow || 0, pain: x.pain || 0, mood: x.mood || '', symptoms: [...(x.symptoms || [])].sort(), temperature: x.temperature ?? null, note: x.note || '' });
+      if(BronimoSheet.same(pick(r), pick(before))){ if(warn) toast(warn); return; }
+      saveDay(r);
+      if(warn) toast(warn);
+      else BronimoSheet.saved(() => saveDay(exists ? before : emptyRec(day)));
+    });
   const body = $('sheetBody');
   body.querySelectorAll('#dFlow .flow-btn').forEach(b => b.onclick = () => { r.flow = Number(b.dataset.v); body.querySelectorAll('#dFlow .flow-btn').forEach(x => x.classList.toggle('on', x === b)); });
   body.querySelectorAll('#dPain button').forEach(b => b.onclick = () => { r.pain = Number(b.dataset.v); body.querySelectorAll('#dPain button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1360,14 +1386,13 @@ function openDay(day){
     b.classList.toggle('on', i < 0);
   });
   $('dCustomize').onclick = () => openListEditor('symptom');
-  $('dSave').onclick = () => {
-    const t = $('dTemp').value.trim().replace(',', '.');
-    r.temperature = t === '' ? null : Math.round(Number(t) * 100) / 100;
-    if(r.temperature != null && (isNaN(r.temperature) || r.temperature < 34 || r.temperature > 42)){ toast('Temperaturen skal være mellem 34 og 42 °C'); return; }
-    r.note = $('dNote').value.trim();
-    closeSheet(); saveDay(r); toast('Gemt');
+  // Slet er rød og spørger først
+  if($('dDel')) $('dDel').onclick = () => {
+    const b = $('dDel');
+    if(!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = 'Tryk igen for at rydde dagen'; return; }
+    closeSheet(true); saveDay(emptyRec(day));
+    BronimoSheet.saved(() => saveDay(before), 'Dagen er ryddet');
   };
-  if($('dDel')) $('dDel').onclick = () => { closeSheet(); saveDay(emptyRec(day)); toast('Dagen er ryddet'); };
 }
 
 function openAddPeriod(){
@@ -1380,7 +1405,7 @@ function openAddPeriod(){
     <input class="input" id="pStart" type="date" max="${todayStr()}" value="${def}">
     <span class="field-label">Varighed</span>
     <div class="stepper"><span class="t">Antal dage</span><button type="button" id="pMinus">−</button><output id="pLen">${len}</output><button type="button" id="pPlus">+</button></div>
-    <div class="btns"><button class="btn secondary" id="pMore" type="button">Gem og tilføj flere</button><button class="btn" id="pSave" type="button">Gem</button></div>`);
+    <div class="btns"><button class="btn secondary" id="pMore" type="button">Tilføj og tag en til</button><button class="btn" id="pSave" type="button">Tilføj</button></div>`);
   $('pMinus').onclick = () => { len = Math.max(1, len - 1); $('pLen').textContent = len; };
   $('pPlus').onclick = () => { len = Math.min(12, len + 1); $('pLen').textContent = len; };
   const doSave = async (again) => {
@@ -1398,7 +1423,7 @@ function openAddPeriod(){
     if(recs.length) await saveMany(recs);
     toast(`Menstruation ${fmtShort(s)} tilføjet`);
     if(again){ $('pStart').value = ds(s - A.avgLen); }
-    else closeSheet();
+    else closeSheet(true);
   };
   $('pSave').onclick = () => doSave(false);
   $('pMore').onclick = () => doSave(true);
