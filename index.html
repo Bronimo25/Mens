@@ -341,6 +341,14 @@
   .auth-err.ok{color:var(--fert);}
   .link-btn{border:none;background:none;color:var(--rose);font-weight:600;font-size:.88rem;padding:.4rem .2rem;}
   .auth-links{display:flex;justify-content:space-between;margin-top:.4rem;}
+
+  /* Kun lodret scroll: intet sidelæns træk på telefonen (19. dec).
+     Lange ord brydes i stedet for at gøre siden bredere, og siden og arkene kan ikke trækkes vandret.
+     Bevidst vandrette rækker (chips) og tabeller ruller stadig vandret i deres egen boks. */
+  html{overflow-x:hidden;overscroll-behavior-x:none;}
+  body{overflow-wrap:break-word;}
+  @media (max-width:768px){body{overflow-wrap:anywhere;}table{overflow-wrap:normal;}}
+  .sheet-body{overflow-x:hidden;overscroll-behavior-x:none;}
 </style>
 </head>
 <body>
