@@ -491,14 +491,31 @@ const state = {
   settings: { share_partner_view: false, cycle_length: 28, period_length: 5, luteal_length: 14, remind_days_before: 2, remind_on_day: true, remind_late: true, remind_fertile: false, remind_discreet: false, remind_daily: false, remind_daily_time: '18:00', symptom_list: null, mood_list: null },
   tab: ls.get('cyklus-tab', 'home'),
   calMonth: null,     // {y, m}
+  base: null,         // indstillingerne, som serveren sidst havde dem (null = ikke hentet endnu)
+  loaded: false,      // data for den viste cyklus er hentet, enten fra serveren eller telefonens kopi
+  loadFailed: false,
+  pending: {},        // egne dage, der endnu ikke er sendt: 'YYYY-MM-DD' -> { rec } (rec null = slet dagen)
 };
 const tgt = () => state.target || state.uid;
 const ro = () => !!state.target && state.target !== state.uid;   // ser en andens cyklus (kun læse)
 const genitive = n => /[sxz]$/i.test(n) ? n + "'" : n + 's';
 const DEFAULT_SETTINGS = JSON.parse(JSON.stringify(state.settings));
 const cacheKey = () => 'cyklus-cache-' + (tgt() || 'x');
-function saveCache(){ ls.set(cacheKey(), { days: state.days, settings: state.settings }); }
-function loadCache(){ const c = ls.get(cacheKey(), null); if(c){ state.days = c.days || {}; state.settings = { ...state.settings, ...(c.settings || {}) }; } }
+const clone = x => JSON.parse(JSON.stringify(x));
+function saveCache(){ ls.set(cacheKey(), { days: state.days, settings: state.settings, base: state.base }); }
+function loadCache(){
+  const c = ls.get(cacheKey(), null); if(!c) return;
+  state.days = c.days || {};
+  state.settings = { ...state.settings, ...(c.settings || {}) };
+  state.base = c.base || clone(state.settings);
+  state.loaded = true;
+}
+// Slet telefonens kopier af cyklusser. keep = de id'er, der stadig må ligge her
+function dropCaches(keep){
+  try{
+    Object.keys(localStorage).filter(k => k.startsWith('cyklus-cache-') && !keep.includes(k.slice('cyklus-cache-'.length))).forEach(ls.del);
+  }catch{}
+}
 
 /* =========================================================
    Analyse & forudsigelse
@@ -581,51 +598,135 @@ function analyze(){
 function emptyRec(day){ return { day, flow:0, pain:0, mood:'', symptoms:[], temperature:null, note:'' }; }
 function isEmpty(r){ return !r.flow && !r.pain && !r.mood && !(r.symptoms||[]).length && r.temperature == null && !r.note; }
 
-async function saveDay(rec){
-  if(ro()){ toast(`Du kan kun se ${genitive(state.targetName)} data`); return; }
-  const prev = state.days[rec.day];
-  if(isEmpty(rec)) delete state.days[rec.day]; else state.days[rec.day] = rec;
-  saveCache(); render();
-  if(!sb || !state.uid) return;
-  const res = isEmpty(rec)
-    ? await sb.from('cycle_days').delete().eq('user_id', state.uid).eq('day', rec.day)
-    : await sb.from('cycle_days').upsert({ user_id: state.uid, day: rec.day, flow: rec.flow, pain: rec.pain, mood: rec.mood, symptoms: rec.symptoms, temperature: rec.temperature, note: rec.note }, { onConflict: 'user_id,day' });
-  if(res.error){
-    if(prev) state.days[rec.day] = prev; else delete state.days[rec.day];
-    saveCache(); render();
-    toast('Kunne ikke gemme — tjek forbindelsen');
-    console.error(res.error);
+/* Egne ændringer lægges først i en kø på telefonen og sendes derefter. Køen tømmes kun, når serveren har
+   kvitteret, så en registrering uden net sendes, næste gang der er forbindelse. */
+const pendingKey = uid => 'cyklus-pending-' + uid;
+function loadPending(){ state.pending = ls.get(pendingKey(state.uid), {}) || {}; }
+function savePending(uid, q){ if(Object.keys(q).length) ls.set(pendingKey(uid), q); else ls.del(pendingKey(uid)); }
+let writeSeq = 0;   // tæller egne ændringer, så en hentning startet før en ændring ikke overskriver den
+function queueDays(items){
+  writeSeq++;
+  for(const [day, rec] of items){
+    if(rec) state.days[day] = rec; else delete state.days[day];
+    state.pending[day] = { rec };
   }
+  savePending(state.uid, state.pending); saveCache(); render();
+  sendNow();
 }
-async function saveMany(recs){
-  if(ro()) return false;
-  for(const r of recs) state.days[r.day] = r;
-  saveCache(); render();
-  if(!sb || !state.uid) return true;
-  const { error } = await sb.from('cycle_days').upsert(recs.map(r => ({ user_id: state.uid, ...r })), { onConflict: 'user_id,day' });
-  if(error){ toast('Kunne ikke gemme — tjek forbindelsen'); console.error(error); await refresh(); return false; }
-  return true;
+function sendNow(){ sync().then(ok => { if(!ok) toast('Gemt på telefonen. Sendes, når der er forbindelse.'); }); }
+
+function saveDay(rec){
+  if(ro()){ toast(`Du kan kun se ${genitive(state.targetName)} data`); return; }
+  queueDays([[rec.day, rec]]);
+}
+function clearDay(day){
+  if(ro()){ toast(`Du kan kun se ${genitive(state.targetName)} data`); return; }
+  queueDays([[day, null]]);
+}
+function saveMany(recs){
+  if(ro() || !recs.length) return;
+  queueDays(recs.map(r => [r.day, r]));
+}
+// Kun de indstillinger, der er ændret i forhold til serverens, så resten aldrig overskrives
+function settingsDiff(){
+  const out = {};
+  if(state.base) for(const k of Object.keys(DEFAULT_SETTINGS)) if(!BronimoSheet.same(state.settings[k], state.base[k])) out[k] = state.settings[k];
+  return out;
 }
 async function saveSettings(){
-  if(ro()) return;
+  if(ro()) return false;
+  if(!state.base){
+    state.settings = clone(DEFAULT_SETTINGS); render();
+    toast('Dine indstillinger er ikke hentet endnu. Prøv igen om lidt.');
+    refresh(); return false;
+  }
+  writeSeq++;
   saveCache(); render();
-  if(!sb || !state.uid) return;
-  const { error } = await sb.from('cycle_settings').upsert({ user_id: state.uid, ...state.settings }, { onConflict: 'user_id' });
-  if(error){ toast('Kunne ikke gemme indstillinger'); console.error(error); }
+  const ok = await sync();
+  if(!ok) toast('Gemt på telefonen. Sendes, når der er forbindelse.');
+  return ok;
 }
+
+let syncing = null, syncAgain = false, retryTimer = null;
+// Sender køen. Der kører højst én ad gangen; true = alt er sendt
+function sync(){
+  if(!sb || !state.uid) return Promise.resolve(false);
+  if(syncing){ syncAgain = true; return syncing; }
+  syncing = (async () => {
+    let ok = false;
+    do{
+      syncAgain = false;
+      try{ ok = await pushPending(); }catch(err){ console.error(err); ok = false; }
+    }while(syncAgain);
+    syncing = null;
+    clearTimeout(retryTimer);
+    if(!ok) retryTimer = setTimeout(sync, 30000);
+    return ok;
+  })();
+  return syncing;
+}
+async function pushPending(){
+  const uid = state.uid, q = state.pending, entries = Object.entries(q);
+  let ok = true;
+  // fjern kun fra køen, hvis dagen ikke er ændret igen, mens den blev sendt
+  const done = list => { for(const [day, e] of list) if(q[day] === e) delete q[day]; savePending(uid, q); };
+  const row = r => ({ user_id: uid, day: r.day, flow: r.flow, pain: r.pain, mood: r.mood, symptoms: r.symptoms, temperature: r.temperature, note: r.note });
+  const put = async list => {
+    const { error } = await sb.from('cycle_days').upsert(list.map(([, e]) => row(e.rec)), { onConflict: 'user_id,day' });
+    if(error) console.error(error); else done(list);
+    return !error;
+  };
+  const puts = entries.filter(([, e]) => e.rec), dels = entries.filter(([, e]) => !e.rec);
+  if(puts.length && !await put(puts)){
+    ok = false;
+    // én afvist dag må ikke holde de andre tilbage
+    if(puts.length > 1 && navigator.onLine) for(const one of puts) if(!await put([one])) break;
+  }
+  for(const one of dels){
+    const { error } = await sb.from('cycle_days').delete().eq('user_id', uid).eq('day', one[0]);
+    if(error){ console.error(error); ok = false; break; }
+    done([one]);
+  }
+  if(!ro() && state.uid === uid){
+    const base = state.base, patch = clone(settingsDiff());
+    if(Object.keys(patch).length){
+      const { error } = await sb.from('cycle_settings').upsert({ user_id: uid, ...patch }, { onConflict: 'user_id' });
+      if(error){ console.error(error); ok = false; }
+      else if(state.base === base){ state.base = { ...base, ...patch }; saveCache(); }
+    }
+  }
+  if(entries.length) render();
+  return ok;
+}
+
 async function refresh(){
   if(!sb || !state.uid) return;
   const who = tgt();
+  if(!ro()) await sync();
+  const seq = writeSeq;
   const [d, s] = await Promise.all([
     sb.from('cycle_days').select('day,flow,pain,mood,symptoms,temperature,note').eq('user_id', who).order('day'),
     sb.from('cycle_settings').select('share_partner_view,cycle_length,period_length,luteal_length,remind_days_before,remind_on_day,remind_late,remind_fertile,remind_discreet,remind_daily,remind_daily_time,symptom_list,mood_list').eq('user_id', who).maybeSingle()
   ]);
-  if(d.error){ console.error(d.error); toast('Offline — viser gemte data'); return; }
+  if(who !== tgt()) return;               // skiftet visning imens
+  if(seq !== writeSeq) return refresh();  // ændret imens: svaret kan være forældet
+  if(d.error){
+    console.error(d.error);
+    if(!state.loaded){ state.loadFailed = true; render(); }
+    toast(state.loaded ? 'Offline — viser gemte data' : 'Kunne ikke hente — tjek forbindelsen');
+    return;
+  }
   state.days = {};
   for(const r of d.data) state.days[r.day] = { ...r, temperature: r.temperature == null ? null : Number(r.temperature), symptoms: r.symptoms || [] };
-  if(who !== tgt()) return; // skiftet visning imens
-  state.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...(s.data || {}) };
-  state.settings.remind_daily_time = String(state.settings.remind_daily_time || '18:00').slice(0, 5); // '18:00:00' → '18:00'
+  if(!ro()) for(const [day, e] of Object.entries(state.pending)){ if(e.rec) state.days[day] = e.rec; else delete state.days[day]; }
+  if(s.error) console.error(s.error);     // behold de indstillinger vi har; standardværdier må ikke tage over
+  else {
+    const mine = ro() ? {} : settingsDiff();
+    state.base = { ...clone(DEFAULT_SETTINGS), ...(s.data || {}) };
+    state.base.remind_daily_time = String(state.base.remind_daily_time || '18:00').slice(0, 5); // '18:00:00' → '18:00'
+    Object.assign(state.settings, clone(state.base), mine); // samme objekt, så et åbent ark stadig retter i det rigtige
+  }
+  state.loaded = true; state.loadFailed = false;
   saveCache(); render();
 }
 
@@ -763,11 +864,25 @@ function renderPartner(A){
     <p class="muted small pt-note">Dette er generelle mønstre ud fra cyklussen — ikke en sandhed om ${name}. Lyst afhænger af meget mere end hormoner: søvn, stress, relationen og dagsformen. Den bedste kilde er altid at spørge hende. 💬</p>`;
 }
 
+// Vises, indtil vi ved, hvad der er registreret, så ingen ser "Velkommen" ved en fejl
+function loadingHtml(){
+  return state.loadFailed
+    ? `<div class="empty"><div class="big">📡</div><h2>Kunne ikke hente</h2><p>Tjek forbindelsen og prøv igen.</p><button class="btn" data-retry type="button" style="max-width:320px;width:100%">Prøv igen</button></div>`
+    : '<div class="empty"><p>Henter…</p></div>';
+}
+function renderLoading(el){
+  el.innerHTML = loadingHtml();
+  const b = el.querySelector('[data-retry]');
+  if(b) b.onclick = () => { state.loadFailed = false; render(); refresh(); };
+}
+
 function renderHome(A){
   const el = $('view-home');
+  if(!state.loaded) return renderLoading(el);
   const T = todayN(), tStr = todayStr();
   const rec = state.days[tStr] || emptyRec(tStr);
   const logged = !!state.days[tStr];
+  const waiting = Object.keys(state.pending).length;
   const todayCard = ro() ? `
     <div class="card">
       <h2>I dag · ${esc(fmtLong(T))}${logged ? `<button class="link-btn r" data-open="${tStr}" type="button">Se&nbsp;›</button>` : ''}</h2>
@@ -787,6 +902,7 @@ function renderHome(A){
         ${rec.symptoms.map(s => `<span class="tag">${esc(symLabel(s))}</span>`).join('')}
         ${rec.note ? `<span class="tag">📝 ${esc(rec.note.slice(0, 40))}${rec.note.length > 40 ? '…' : ''}</span>` : ''}
       </div>` : ''}
+      ${waiting ? `<p class="note" style="margin-top:.7rem">⏳ ${plural(waiting, 'dag', 'dage')} venter på at blive sendt</p>` : ''}
     </div>`;
 
   if(!A.last && ro()){
@@ -849,9 +965,11 @@ function bindToday(el){
     const t = todayStr();
     const r = { ...(state.days[t] || emptyRec(t)) };
     const v = Number(b.dataset.qflow);
-    r.flow = r.flow === v && v !== 0 ? 0 : v;
+    const off = r.flow === v && v !== 0;      // tryk igen på samme styrke = fortryd
+    r.flow = off ? 0 : v;
+    if(off && isEmpty(r)){ clearDay(t); toast('Registreringen er fjernet'); return; }
     saveDay(r);
-    toast(r.flow ? `${FLOW_NAMES[r.flow]} registreret` : 'Ingen blødning i dag');
+    toast(r.flow ? `${FLOW_NAMES[r.flow]} registreret` : 'Ingen blødning registreret');
   });
   el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openDay(b.dataset.open));
   el.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => openForecast(Number(b.dataset.fc)));
@@ -933,6 +1051,7 @@ function renderCal(A){
 /* ---------- Historik ---------- */
 function renderHist(A){
   const el = $('view-hist');
+  if(!state.loaded) return renderLoading(el);
   const T = todayN();
   if(!A.periods.length){
     if(ro()){ el.innerHTML = `<div class="empty"><div class="big">📊</div><h2>Ingen historik endnu</h2><p>${esc(state.targetName)} har ikke registreret nogen menstruationer endnu.</p></div>`; return; }
@@ -1268,7 +1387,7 @@ function bodyMoodHtml(A){
       const g = moodInfo(r.mood).group;
       const cls = [(r.symptoms.length || r.pain) ? 's' : '', g === 'low' ? 'ml' : g === 'good' ? 'mg' : ''].join(' ');
       const bg = r.flow ? `var(--f${r.flow})` : '';
-      const tip = [`${fmtShort(n)} · dag ${cd}`, r.flow ? FLOW_NAMES[r.flow] : '', r.pain ? `Smerter: ${PAIN[r.pain].toLowerCase()}` : '', r.symptoms.map(symLabel).join(', '), r.mood ? moodLabel(r.mood) : ''].filter(Boolean).map(esc).join('<br>');
+      const tip = [`${fmtShort(n)} · dag ${cd}`, r.flow || isEmpty(r) ? FLOW_NAMES[r.flow] : '', r.pain ? `Smerter: ${PAIN[r.pain].toLowerCase()}` : '', r.symptoms.map(symLabel).join(', '), r.mood ? moodLabel(r.mood) : ''].filter(Boolean).map(esc).join('<br>');
       return `<i class="${cls}" style="${bg ? 'background:' + bg : ''}" data-tip="${tip}"></i>`;
     }).join('');
     return `<span class="lbl">${fmtShort(c.start)}</span><div class="cells" style="${ddCols}">${cells}</div>`;
@@ -1345,15 +1464,18 @@ function openDayView(day){
 }
 
 function openDay(day){
+  if(!state.loaded){ toast('Henter dine data. Prøv igen om et øjeblik.'); return; }
   if(ro()) return openDayView(day);
   const n = dn(day);
   const r = { ...emptyRec(day), ...(state.days[day] || {}) };
   r.symptoms = [...(r.symptoms || [])];
   const exists = !!state.days[day];
+  // "Ingen" valgt aktivt: dagen gemmes, selvom intet andet er udfyldt
+  let none = exists && isEmpty(r);
   const before = { ...emptyRec(day), ...(state.days[day] || {}), symptoms: [...((state.days[day] || {}).symptoms || [])] };
   openSheet(cap(fmtLong(n)) + (n === todayN() ? ' · i dag' : ''), `
     <span class="field-label">Blødning</span>
-    <div class="flows" id="dFlow">${FLOWS.map(f => `<button class="flow-btn ${r.flow === f.v ? 'on' : ''}" data-v="${f.v}" type="button">${dropSvg(f.v)}${f.label}</button>`).join('')}</div>
+    <div class="flows" id="dFlow">${FLOWS.map(f => `<button class="flow-btn ${(exists || r.flow) && r.flow === f.v ? 'on' : ''}" data-v="${f.v}" type="button">${dropSvg(f.v)}${f.label}</button>`).join('')}</div>
     <span class="field-label">Smerter</span>
     <div class="seg" id="dPain">${PAIN.map((p, i) => `<button class="${r.pain === i ? 'on' : ''}" data-v="${i}" type="button">${p}</button>`).join('')}</div>
     <span class="field-label">Humør</span>
@@ -1379,13 +1501,14 @@ function openDay(day){
       r.temperature = temp;
       r.note = $('dNote').value.trim();
       const pick = x => ({ flow: x.flow || 0, pain: x.pain || 0, mood: x.mood || '', symptoms: [...(x.symptoms || [])].sort(), temperature: x.temperature ?? null, note: x.note || '' });
-      if(BronimoSheet.same(pick(r), pick(before))){ if(warn) toast(warn); return; }
-      saveDay(r);
+      const clear = isEmpty(r) && !none;
+      if(BronimoSheet.same(pick(r), pick(before)) && (exists ? !clear : clear)){ if(warn) toast(warn); return; }
+      if(clear) clearDay(day); else saveDay(r);
       if(warn) toast(warn);
-      else BronimoSheet.saved(() => saveDay(exists ? before : emptyRec(day)));
+      else BronimoSheet.saved(() => exists ? saveDay(before) : clearDay(day));
     });
   const body = $('sheetBody');
-  body.querySelectorAll('#dFlow .flow-btn').forEach(b => b.onclick = () => { r.flow = Number(b.dataset.v); body.querySelectorAll('#dFlow .flow-btn').forEach(x => x.classList.toggle('on', x === b)); });
+  body.querySelectorAll('#dFlow .flow-btn').forEach(b => b.onclick = () => { r.flow = Number(b.dataset.v); none = r.flow === 0; body.querySelectorAll('#dFlow .flow-btn').forEach(x => x.classList.toggle('on', x === b)); });
   body.querySelectorAll('#dPain button').forEach(b => b.onclick = () => { r.pain = Number(b.dataset.v); body.querySelectorAll('#dPain button').forEach(x => x.classList.toggle('on', x === b)); });
   body.querySelectorAll('#dMood .chip').forEach(b => b.onclick = () => { r.mood = r.mood === b.dataset.v ? '' : b.dataset.v; body.querySelectorAll('#dMood .chip').forEach(x => x.classList.toggle('on', x.dataset.v === r.mood)); });
   body.querySelectorAll('#dSym .chip').forEach(b => b.onclick = () => {
@@ -1398,12 +1521,13 @@ function openDay(day){
   if($('dDel')) $('dDel').onclick = () => {
     const b = $('dDel');
     if(!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = 'Tryk igen for at rydde dagen'; return; }
-    closeSheet(true); saveDay(emptyRec(day));
+    closeSheet(true); clearDay(day);
     BronimoSheet.saved(() => saveDay(before), 'Dagen er ryddet');
   };
 }
 
 function openAddPeriod(){
+  if(!state.loaded){ toast('Henter dine data. Prøv igen om et øjeblik.'); return; }
   const A = analyze();
   const def = ds(todayN() - (A.last ? 0 : 3));
   let len = A.avgPer;
@@ -1428,7 +1552,7 @@ function openAddPeriod(){
       if(ex && ex.flow >= 2) continue;
       recs.push({ ...emptyRec(d), ...(ex || {}), flow: 3 });
     }
-    if(recs.length) await saveMany(recs);
+    saveMany(recs);
     toast(`Menstruation ${fmtShort(s)} tilføjet`);
     if(again){ $('pStart').value = ds(s - A.avgLen); }
     else closeSheet(true);
@@ -1484,7 +1608,7 @@ function openSettings(){
   $('sheetBody').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { closeSheet(); setView(b.dataset.view); });
   $('symListBtn').onclick = () => openListEditor('symptom');
   $('moodListBtn').onclick = () => openListEditor('mood');
-  if(window.BronimoSettings) BronimoSettings.mount($('baseSettings'), { sb, onLogout: async () => { closeSheet(); ls.del(cacheKey()); state.days = {}; if(sb) await sb.auth.signOut({ scope: 'local' }); } }); // kun denne app, ikke alle apps/enheder
+  if(window.BronimoSettings) BronimoSettings.mount($('baseSettings'), { sb, onLogout: async () => { closeSheet(); await sync(); dropCaches([]); ls.del(sharesKey()); if(sb) await sb.auth.signOut({ scope: 'local' }); } }); // kun denne app, ikke alle apps/enheder
 }
 
 
@@ -1498,6 +1622,7 @@ function commitList(kind, list){ state.settings[listKey(kind)] = list; saveSetti
 const isUsed = (kind, item) => Object.values(state.days).some(r => kind === 'mood' ? r.mood === item.key : r.symptoms.includes(item.name));
 
 function openListEditor(kind){
+  if(!state.base){ toast('Dine indstillinger er ikke hentet endnu. Prøv igen om lidt.'); refresh(); return; }
   const list = curList(kind);
   const isMood = kind === 'mood';
   const customized = !!state.settings[listKey(kind)];
@@ -1583,7 +1708,7 @@ function openItemEditor(kind, idx){
     if(!isMood && oldName && oldName !== name){
       const recs = Object.values(state.days).filter(r => r.symptoms.includes(oldName))
         .map(r => ({ ...r, symptoms: r.symptoms.map(x => x === oldName ? name : x) }));
-      if(recs.length) await saveMany(recs);
+      saveMany(recs);
     }
     toast(isNew ? `${it.icon} ${name} tilføjet` : 'Gemt');
     openListEditor(kind);
@@ -1607,19 +1732,44 @@ function openItemEditor(kind, idx){
 /* =========================================================
    Deling
    ========================================================= */
+const sharesKey = () => 'cyklus-shares-' + state.uid;
+// true = listen er hentet. Kopier af cyklusser, der ikke længere er delt, slettes fra telefonen
 async function loadShares(){
-  if(!sb) return;
+  if(!sb) return false;
   const { data, error } = await sb.rpc('cycle_shared_with_me');
-  if(!error) state.shares = data || [];
+  if(error) return false;
+  state.shares = data || [];
+  ls.set(sharesKey(), state.shares);
+  dropCaches([state.uid, ...state.shares.map(x => x.owner_id)]);
+  return true;
+}
+// Skift til en cyklus (egen eller delt) og vis telefonens kopi, hvis der er en
+function applyView(sh){
+  state.target = sh ? sh.owner_id : null;
+  state.targetName = sh ? sh.display_name : '';
+  state.days = {}; state.settings = clone(DEFAULT_SETTINGS); state.base = null;
+  state.loaded = false; state.loadFailed = false; state.calMonth = null;
+  loadCache();
+}
+// Hvem skal vises ved start? Sidste valg, ellers den delte cyklus
+function startView(){
+  const saved = ls.get('cyklus-view-' + state.uid, null);
+  return state.shares.find(x => x.owner_id === saved) || (saved === state.uid ? null : state.shares[0] || null); // fx Rune: åbner Lærkes cyklus
+}
+// Vis det, telefonen allerede har, før der hentes
+function showLocal(uid, offline){
+  state.uid = uid;
+  loadPending();
+  state.shares = ls.get(sharesKey(), []) || [];
+  applyView(startView());
+  if(offline && !state.loaded) state.loadFailed = true;
+  render();
 }
 function setView(id){
   if(!id || id === tgt()) return;
   const sh = state.shares.find(x => x.owner_id === id);
-  state.target = sh ? id : null;
-  state.targetName = sh ? sh.display_name : '';
   ls.set('cyklus-view-' + state.uid, sh ? id : state.uid);
-  state.days = {}; state.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); state.calMonth = null;
-  loadCache(); render(); refresh();
+  applyView(sh); render(); refresh();
   toast(sh ? `Viser ${genitive(sh.display_name)} cyklus` : 'Viser din egen cyklus');
 }
 async function openSharing(){
@@ -1639,7 +1789,7 @@ async function openSharing(){
     <div class="section-label" style="margin-top:1rem">Partner-fanen</div>
     <label class="menu-item" style="cursor:pointer"><span class="e">💞</span><span class="t">Vis partner-fanen<small>Den du deler med får en ekstra fane, der forklarer faserne og viser hvornår lysten <i>typisk</i> er højere eller lavere (generelle mønstre ud fra din cyklus). Slået fra som standard.</small></span>
       <span class="switch"><input type="checkbox" id="shPartner"${state.settings.share_partner_view ? ' checked' : ''}><span></span></span></label>`);
-  $('shPartner').onchange = async e => { state.settings.share_partner_view = e.target.checked; await saveSettings(); toast(e.target.checked ? 'Partner-fanen er slået til' : 'Partner-fanen er slået fra'); };
+  $('shPartner').onchange = async e => { state.settings.share_partner_view = e.target.checked; if(await saveSettings()) toast(e.target.checked ? 'Partner-fanen er slået til' : 'Partner-fanen er slået fra'); };
   $('shBack').onclick = openSettings;
   $('sheetBody').querySelectorAll('[data-email]').forEach(c => c.onchange = async () => {
     c.disabled = true;
@@ -1704,7 +1854,7 @@ async function enablePush(){
     return;
   }
   // gem indstillinger, så serveren kender dem (rækken findes måske ikke endnu)
-  await sb.from('cycle_settings').upsert({ user_id: state.uid, ...state.settings }, { onConflict: 'user_id' });
+  await sb.from('cycle_settings').upsert({ user_id: state.uid, ...settingsDiff() }, { onConflict: 'user_id' });
 }
 const FOLLOW_DEFAULTS = { enabled: true, remind_days_before: 2, remind_on_day: true, remind_late: false, remind_fertile: false, remind_discreet: false };
 async function disablePush(st){
@@ -1851,18 +2001,13 @@ async function boot(session){
   state.uid = session.user.id;
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
   if(booted) return; booted = true;
-  loadCache(); render();
-  const { data: name, error } = await sb.rpc('my_display_name');
+  showLocal(session.user.id);
+  const [{ data: name, error }] = await Promise.all([sb.rpc('my_display_name'), loadShares()]);
   if(!error && !name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang. Appen er kun for familien.'); return; }
   if(window.BronimoPasskey) BronimoPasskey.offer(sb);
   if(window.BronimoSettings) BronimoSettings.init(sb);
-  await loadShares();
-  // Hvem skal vises? Sidste valg, ellers den delte cyklus
-  const saved = ls.get('cyklus-view-' + state.uid, null);
-  let pick = state.shares.some(x => x.owner_id === saved) ? saved : saved === state.uid ? state.uid : null;
-  if(!pick && state.shares.length) pick = state.shares[0].owner_id; // fx Rune: åbner Lærkes cyklus
-  const sh = state.shares.find(x => x.owner_id === pick);
-  if(sh){ state.target = sh.owner_id; state.targetName = sh.display_name; state.days = {}; state.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); loadCache(); render(); }
+  const sh = startView();
+  if((sh ? sh.owner_id : null) !== state.target){ applyView(sh); render(); }
   await refresh();
   openFromNotification(location.search);
 }
@@ -1874,12 +2019,13 @@ function openFromNotification(search){
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   if(e.data && e.data.type === 'open' && booted) openFromNotification(new URL(e.data.url, location.href).search);
 });
+window.addEventListener('online', () => { if(booted) refresh(); });
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && booted){
     if(lastDay !== todayStr()){ lastDay = todayStr(); state.calMonth = null; }
-    loadShares().then(() => {
+    loadShares().then(ok => {
       // deling slået fra imens? så tilbage til egen
-      if(ro() && !state.shares.some(x => x.owner_id === state.target)){ state.target = null; state.targetName = ''; state.days = {}; loadCache(); render(); toast('Delingen er slået fra'); }
+      if(ok && ro() && !state.shares.some(x => x.owner_id === state.target)){ closeSheet(true); applyView(null); render(); toast('Delingen er slået fra'); }
       refresh();
     });
   }
@@ -1887,7 +2033,7 @@ document.addEventListener('visibilitychange', () => {
 
 if(!window.supabase || typeof window.supabase.createClient !== 'function'){
   const last = ls.get('cyklus-last-uid', null);
-  if(last){ state.uid = last; $('app').classList.remove('hidden'); loadCache(); render(); toast('Offline — viser gemte data'); }
+  if(last){ $('app').classList.remove('hidden'); showLocal(last, true); toast('Offline — viser gemte data'); }
   else showAuth('Kunne ikke indlæse — tjek internetforbindelsen og genindlæs siden.');
 } else {
   let recoveryMode = /type=recovery/.test(location.hash + location.search);
@@ -1899,8 +2045,8 @@ if(!window.supabase || typeof window.supabase.createClient !== 'function'){
     if(event === 'PASSWORD_RECOVERY'){ recoveryMode = true; showRecovery(); return; }
     if(session && recoveryMode){ showRecovery(); return; }
     if(session){ ls.set('cyklus-last-uid', session.user.id); setTimeout(() => boot(session), 0); }
-    else if(!navigator.onLine && ls.get('cyklus-last-uid', null)){ state.uid = ls.get('cyklus-last-uid', null); $('auth').classList.add('hidden'); $('app').classList.remove('hidden'); loadCache(); render(); }
-    else { booted = false; state.uid = null; ls.del('cyklus-last-uid'); showAuth(); }
+    else if(!navigator.onLine && ls.get('cyklus-last-uid', null)){ $('auth').classList.add('hidden'); $('app').classList.remove('hidden'); showLocal(ls.get('cyklus-last-uid', null), true); }
+    else { booted = false; state.uid = null; state.shares = []; state.pending = {}; applyView(null); ls.del('cyklus-last-uid'); showAuth(); }
   });
   const doLogin = async () => {
     const email = $('authEmail').value.trim(), password = $('authPassword').value;
