@@ -26,7 +26,7 @@ klar til GitHub Pages, data i Supabase (projektet `budgetoverblik`, tabellerne `
 - Hurtig indtastning af tidligere menstruationer (startdato + antal dage)
 - Indstillinger: standard-cykluslængde, menstruationslængde og lutealfase (bruges indtil der er nok data), tema, CSV-eksport
 - **Push-påmindelser** (Indstillinger → Påmindelser): X dage før næste menstruation (1–7, standard 2), på den forventede dag, hvis den er forsinket (efter 3 og 7 dage) og når det frugtbare vindue starter. Valgfri diskret tekst på låseskærmen. Plus **"Husk at registrere"**: én påmindelse om dagen, hvis man ikke har registreret noget inden et selvvalgt klokkeslæt (standard 18:00, i kvarterer) — tryk på beskeden åbner dagens registrering. Viser de kommende påmindelser + testbesked
-- Lys/mørk tilstand, kan installeres på hjemmeskærmen (PWA), viser gemte data offline
+- Lys/mørk tilstand, kan installeres på hjemmeskærmen (PWA), viser gemte data offline. Registreringer uden net gemmes i en kø på telefonen og sendes, når der er forbindelse
 
 ## Sådan beregnes forudsigelsen
 - En menstruation = sammenhængende dage med mindst let blødning (huller på op til 2 dage samles; pletblødning lige før/efter tæller med)
