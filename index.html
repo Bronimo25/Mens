@@ -1187,10 +1187,13 @@ function forecastCardHtml(A){
   if(!fcs.some(Boolean)){
     // hvor mange cyklusser har humør registreret?
     const withMood = A.cycles.filter(c => { const len = c.length || (T - c.start + 1); for(let i = 0; i < len; i++){ const r = state.days[ds(c.start + i)]; if(r && r.mood) return true; } return false; }).length;
+    // Humør i to cyklusser er ikke nok: det skal også ligge omkring de samme dage i cyklussen (se moodForecaster).
+    if(withMood >= 2) return `<div class="card"><h2>De næste 7 dage</h2>
+      <div class="fc-empty">${ro() ? `Der er endnu ingen forudsigelse for de kommende dage. ${esc(name)} skal have registreret humør` : 'Der er endnu ingen forudsigelse for de kommende dage. Du skal have registreret humør'} omkring det samme tidspunkt i mindst to cyklusser. Jo flere dage med humør, jo før kommer den.</div></div>`;
     return `<div class="card"><h2>De næste 7 dage</h2>
       <div class="fc-empty">${ro() ? `Når ${esc(name)} har registreret humør i mindst to cyklusser, vises en forudsigelse af humør og symptomer for de kommende dage her.` : 'Registrér dit humør i mindst to cyklusser, så forudsiger appen dit humør og dine symptomer for de kommende dage — ud fra dine egne mønstre.'}</div>
-      <div class="fc-prog"><i style="width:${Math.min(100, withMood / 2 * 100)}%"></i></div>
-      <div class="small muted" style="margin-top:.3rem">${Math.min(withMood, 2)} af 2 cyklusser med humør</div></div>`;
+      <div class="fc-prog"><i style="width:${withMood / 2 * 100}%"></i></div>
+      <div class="small muted" style="margin-top:.3rem">${withMood} af 2 cyklusser med humør</div></div>`;
   }
   const cols = days.map((n, i) => {
     const f = fcs[i], k = dayKind(n, A), r = state.days[ds(n)];
